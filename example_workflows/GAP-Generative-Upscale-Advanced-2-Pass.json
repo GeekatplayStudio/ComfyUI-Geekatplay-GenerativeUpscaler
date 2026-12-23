@@ -1,0 +1,2388 @@
+{
+  "id": "86cd1593-5330-4bac-bd80-45ce99198819",
+  "revision": 0,
+  "last_node_id": 28,
+  "last_link_id": 52,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "UNETLoader",
+      "pos": [
+        20,
+        60
+      ],
+      "size": [
+        340,
+        82
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "UNETLoader"
+      },
+      "inputs": [
+        {
+          "localized_name": "unet_name",
+          "name": "unet_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "unet_name"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "weight_dtype",
+          "name": "weight_dtype",
+          "type": "COMBO",
+          "widget": {
+            "name": "weight_dtype"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "MODEL",
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            1
+          ]
+        }
+      ],
+      "title": "Detail model (Z-Image)",
+      "widgets_values": [
+        "z_image_bf16.safetensors",
+        "default"
+      ],
+      "widgets_values_named": {
+        "unet_name": "z_image_bf16.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    {
+      "id": 2,
+      "type": "CLIPLoader",
+      "pos": [
+        20,
+        320
+      ],
+      "size": [
+        340,
+        106
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "CLIPLoader"
+      },
+      "inputs": [
+        {
+          "localized_name": "clip_name",
+          "name": "clip_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "clip_name"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "type",
+          "name": "type",
+          "type": "COMBO",
+          "widget": {
+            "name": "type"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "device",
+          "name": "device",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "device"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "CLIP",
+          "name": "CLIP",
+          "type": "CLIP",
+          "links": [
+            13,
+            19,
+            37,
+            43
+          ]
+        }
+      ],
+      "title": "Detail model text encoder",
+      "widgets_values": [
+        "qwen_3_4b.safetensors",
+        "lumina2",
+        "default"
+      ],
+      "widgets_values_named": {
+        "clip_name": "qwen_3_4b.safetensors",
+        "type": "lumina2",
+        "device": "default"
+      }
+    },
+    {
+      "id": 3,
+      "type": "VAELoader",
+      "pos": [
+        20,
+        480
+      ],
+      "size": [
+        340,
+        58
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "VAELoader"
+      },
+      "inputs": [
+        {
+          "localized_name": "vae_name",
+          "name": "vae_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "vae_name"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "VAE",
+          "name": "VAE",
+          "type": "VAE",
+          "links": [
+            14,
+            20,
+            38,
+            44
+          ]
+        }
+      ],
+      "widgets_values": [
+        "ae.safetensors"
+      ],
+      "widgets_values_named": {
+        "vae_name": "ae.safetensors"
+      }
+    },
+    {
+      "id": 4,
+      "type": "CLIPLoader",
+      "pos": [
+        20,
+        590
+      ],
+      "size": [
+        340,
+        106
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "CLIPLoader"
+      },
+      "inputs": [
+        {
+          "localized_name": "clip_name",
+          "name": "clip_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "clip_name"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "type",
+          "name": "type",
+          "type": "COMBO",
+          "widget": {
+            "name": "type"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "device",
+          "name": "device",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "device"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "CLIP",
+          "name": "CLIP",
+          "type": "CLIP",
+          "links": [
+            2,
+            8,
+            25,
+            32,
+            49
+          ]
+        }
+      ],
+      "title": "Vision model (Qwen3-VL)",
+      "widgets_values": [
+        "qwen3vl_8b_int8_convrot.safetensors",
+        "stable_diffusion",
+        "default"
+      ],
+      "widgets_values_named": {
+        "clip_name": "qwen3vl_8b_int8_convrot.safetensors",
+        "type": "stable_diffusion",
+        "device": "default"
+      }
+    },
+    {
+      "id": 5,
+      "type": "ModelSamplingAuraFlow",
+      "pos": [
+        20,
+        180
+      ],
+      "size": [
+        340,
+        82
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "ModelSamplingAuraFlow"
+      },
+      "inputs": [
+        {
+          "localized_name": "model",
+          "name": "model",
+          "type": "MODEL",
+          "link": 1
+        },
+        {
+          "localized_name": "shift",
+          "name": "shift",
+          "type": "FLOAT",
+          "widget": {
+            "name": "shift"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "sampling",
+          "name": "sampling",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "sampling"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "MODEL",
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            12,
+            18,
+            36,
+            42
+          ]
+        }
+      ],
+      "widgets_values": [
+        3,
+        "flow"
+      ],
+      "widgets_values_named": {
+        "shift": 3,
+        "sampling": "flow"
+      }
+    },
+    {
+      "id": 6,
+      "type": "UpscaleModelLoader",
+      "pos": [
+        20,
+        750
+      ],
+      "size": [
+        340,
+        58
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "UpscaleModelLoader"
+      },
+      "inputs": [
+        {
+          "localized_name": "model_name",
+          "name": "model_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "model_name"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "UPSCALE_MODEL",
+          "name": "UPSCALE_MODEL",
+          "type": "UPSCALE_MODEL",
+          "links": [
+            5,
+            29
+          ]
+        }
+      ],
+      "widgets_values": [
+        "4x-UltraSharp.pth"
+      ],
+      "widgets_values_named": {
+        "model_name": "4x-UltraSharp.pth"
+      }
+    },
+    {
+      "id": 7,
+      "type": "LoadImage",
+      "pos": [
+        400,
+        60
+      ],
+      "size": [
+        320,
+        420
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "LoadImage"
+      },
+      "inputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "COMBO",
+          "widget": {
+            "name": "image"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "IMAGE",
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            3,
+            6,
+            10,
+            17,
+            21,
+            34,
+            41,
+            45
+          ]
+        },
+        {
+          "localized_name": "MASK",
+          "name": "MASK",
+          "type": "MASK",
+          "links": null
+        }
+      ],
+      "title": "Original image",
+      "widgets_values": [
+        "example.png",
+        "image"
+      ],
+      "widgets_values_named": {
+        "image": "example.png",
+        "upload": "image"
+      }
+    },
+    {
+      "id": 8,
+      "type": "GGUAnalyzeImage",
+      "pos": [
+        400,
+        520
+      ],
+      "size": [
+        320,
+        204
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "GGUAnalyzeImage"
+      },
+      "inputs": [
+        {
+          "localized_name": "vlm",
+          "name": "vlm",
+          "type": "CLIP",
+          "link": 2
+        },
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "link": 3
+        },
+        {
+          "localized_name": "notes",
+          "name": "notes",
+          "type": "STRING",
+          "widget": {
+            "name": "notes"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "scene_width_m",
+          "name": "scene_width_m",
+          "type": "FLOAT",
+          "widget": {
+            "name": "scene_width_m"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "max_length",
+          "name": "max_length",
+          "type": "INT",
+          "widget": {
+            "name": "max_length"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "seed",
+          "name": "seed",
+          "type": "INT",
+          "widget": {
+            "name": "seed"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "analysis",
+          "name": "analysis",
+          "type": "GGU_ANALYSIS",
+          "links": [
+            11,
+            35
+          ]
+        },
+        {
+          "localized_name": "report",
+          "name": "report",
+          "type": "STRING",
+          "links": [
+            4
+          ]
+        }
+      ],
+      "widgets_values": [
+        "",
+        0,
+        512,
+        0,
+        "fixed"
+      ],
+      "widgets_values_named": {
+        "notes": "",
+        "scene_width_m": 0,
+        "max_length": 512,
+        "seed": 0,
+        "control_after_generate": "fixed"
+      }
+    },
+    {
+      "id": 9,
+      "type": "PreviewAny",
+      "pos": [
+        400,
+        800
+      ],
+      "size": [
+        320,
+        122
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "inputs": [
+        {
+          "localized_name": "source",
+          "name": "source",
+          "type": "*",
+          "link": 4
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "STRING",
+          "name": "STRING",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "title": "Analysis",
+      "widgets_values": [],
+      "widgets_values_named": {}
+    },
+    {
+      "id": 10,
+      "type": "ImageUpscaleWithModel",
+      "pos": [
+        760,
+        60
+      ],
+      "size": [
+        340,
+        46
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "ImageUpscaleWithModel"
+      },
+      "inputs": [
+        {
+          "localized_name": "upscale_model",
+          "name": "upscale_model",
+          "type": "UPSCALE_MODEL",
+          "link": 5
+        },
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "link": 6
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "IMAGE",
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "ImageScaleBy",
+      "pos": [
+        760,
+        170
+      ],
+      "size": [
+        340,
+        82
+      ],
+      "flags": {},
+      "order": 11,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "ImageScaleBy"
+      },
+      "inputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "link": 7
+        },
+        {
+          "localized_name": "upscale_method",
+          "name": "upscale_method",
+          "type": "COMBO",
+          "widget": {
+            "name": "upscale_method"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "scale_by",
+          "name": "scale_by",
+          "type": "FLOAT",
+          "widget": {
+            "name": "scale_by"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "IMAGE",
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            9,
+            15,
+            22
+          ]
+        }
+      ],
+      "title": "Canvas 2x",
+      "widgets_values": [
+        "lanczos",
+        0.5
+      ],
+      "widgets_values_named": {
+        "upscale_method": "lanczos",
+        "scale_by": 0.5
+      }
+    },
+    {
+      "id": 12,
+      "type": "GGUTilePrompts",
+      "pos": [
+        760,
+        320
+      ],
+      "size": [
+        340,
+        238
+      ],
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "GGUTilePrompts"
+      },
+      "inputs": [
+        {
+          "localized_name": "vlm",
+          "name": "vlm",
+          "type": "CLIP",
+          "link": 8
+        },
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "link": 9
+        },
+        {
+          "localized_name": "original",
+          "name": "original",
+          "type": "IMAGE",
+          "link": 10
+        },
+        {
+          "localized_name": "analysis",
+          "name": "analysis",
+          "type": "GGU_ANALYSIS",
+          "link": 11
+        },
+        {
+          "localized_name": "tile_size",
+          "name": "tile_size",
+          "type": "INT",
+          "widget": {
+            "name": "tile_size"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "overlap",
+          "name": "overlap",
+          "type": "INT",
+          "widget": {
+            "name": "overlap"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "creativity",
+          "name": "creativity",
+          "type": "COMBO",
+          "widget": {
+            "name": "creativity"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "max_length",
+          "name": "max_length",
+          "type": "INT",
+          "widget": {
+            "name": "max_length"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "seed",
+          "name": "seed",
+          "type": "INT",
+          "widget": {
+            "name": "seed"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "tiles",
+          "name": "tiles",
+          "type": "GGU_TILES",
+          "links": [
+            16
+          ]
+        },
+        {
+          "localized_name": "report",
+          "name": "report",
+          "type": "STRING",
+          "links": [
+            26
+          ]
+        }
+      ],
+      "widgets_values": [
+        1024,
+        128,
+        "balanced",
+        220,
+        0,
+        "fixed"
+      ],
+      "widgets_values_named": {
+        "tile_size": 1024,
+        "overlap": 128,
+        "creativity": "balanced",
+        "max_length": 220,
+        "seed": 0,
+        "control_after_generate": "fixed"
+      }
+    },
+    {
+      "id": 13,
+      "type": "GGUGenerativeTileRefine",
+      "pos": [
+        1130,
+        60
+      ],
+      "size": [
+        340,
+        374
+      ],
+      "flags": {},
+      "order": 13,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "GGUGenerativeTileRefine"
+      },
+      "inputs": [
+        {
+          "localized_name": "model",
+          "name": "model",
+          "type": "MODEL",
+          "link": 12
+        },
+        {
+          "localized_name": "clip",
+          "name": "clip",
+          "type": "CLIP",
+          "link": 13
+        },
+        {
+          "localized_name": "vae",
+          "name": "vae",
+          "type": "VAE",
+          "link": 14
+        },
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "link": 15
+        },
+        {
+          "localized_name": "original",
+          "name": "original",
+          "type": "IMAGE",
+          "link": 17
+        },
+        {
+          "localized_name": "tiles",
+          "name": "tiles",
+          "type": "GGU_TILES",
+          "link": 16
+        },
+        {
+          "localized_name": "seed",
+          "name": "seed",
+          "type": "INT",
+          "widget": {
+            "name": "seed"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "steps",
+          "name": "steps",
+          "type": "INT",
+          "widget": {
+            "name": "steps"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "cfg",
+          "name": "cfg",
+          "type": "FLOAT",
+          "widget": {
+            "name": "cfg"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "sampler_name",
+          "name": "sampler_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "sampler_name"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "scheduler",
+          "name": "scheduler",
+          "type": "COMBO",
+          "widget": {
+            "name": "scheduler"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "denoise",
+          "name": "denoise",
+          "type": "FLOAT",
+          "widget": {
+            "name": "denoise"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "detail_lock",
+          "name": "detail_lock",
+          "type": "FLOAT",
+          "widget": {
+            "name": "detail_lock"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "lock_radius",
+          "name": "lock_radius",
+          "type": "FLOAT",
+          "widget": {
+            "name": "lock_radius"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "structure_guard",
+          "name": "structure_guard",
+          "type": "FLOAT",
+          "widget": {
+            "name": "structure_guard"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            23
+          ]
+        },
+        {
+          "localized_name": "tiles",
+          "name": "tiles",
+          "type": "GGU_TILES",
+          "links": [
+            24
+          ]
+        }
+      ],
+      "widgets_values": [
+        1,
+        "fixed",
+        30,
+        4,
+        "euler",
+        "simple",
+        0.55,
+        1,
+        1.5,
+        1
+      ],
+      "widgets_values_named": {
+        "seed": 1,
+        "control_after_generate": "fixed",
+        "steps": 30,
+        "cfg": 4,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 0.55,
+        "detail_lock": 1,
+        "lock_radius": 1.5,
+        "structure_guard": 1
+      }
+    },
+    {
+      "id": 14,
+      "type": "GGUVerifyRepair",
+      "pos": [
+        1130,
+        640
+      ],
+      "size": [
+        340,
+        246
+      ],
+      "flags": {},
+      "order": 15,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "GGUVerifyRepair"
+      },
+      "inputs": [
+        {
+          "localized_name": "model",
+          "name": "model",
+          "type": "MODEL",
+          "link": 18
+        },
+        {
+          "localized_name": "clip",
+          "name": "clip",
+          "type": "CLIP",
+          "link": 19
+        },
+        {
+          "localized_name": "vae",
+          "name": "vae",
+          "type": "VAE",
+          "link": 20
+        },
+        {
+          "localized_name": "original",
+          "name": "original",
+          "type": "IMAGE",
+          "link": 21
+        },
+        {
+          "localized_name": "base",
+          "name": "base",
+          "type": "IMAGE",
+          "link": 22
+        },
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "link": 23
+        },
+        {
+          "localized_name": "tiles",
+          "name": "tiles",
+          "type": "GGU_TILES",
+          "link": 24
+        },
+        {
+          "localized_name": "max_rounds",
+          "name": "max_rounds",
+          "type": "INT",
+          "widget": {
+            "name": "max_rounds"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "difference_threshold",
+          "name": "difference_threshold",
+          "type": "FLOAT",
+          "widget": {
+            "name": "difference_threshold"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "max_length",
+          "name": "max_length",
+          "type": "INT",
+          "widget": {
+            "name": "max_length"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "vlm",
+          "name": "vlm",
+          "shape": 7,
+          "type": "CLIP",
+          "link": 25
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            28,
+            30
+          ]
+        },
+        {
+          "localized_name": "report",
+          "name": "report",
+          "type": "STRING",
+          "links": [
+            27
+          ]
+        }
+      ],
+      "widgets_values": [
+        2,
+        0.06,
+        160
+      ],
+      "widgets_values_named": {
+        "max_rounds": 2,
+        "difference_threshold": 0.06,
+        "max_length": 160
+      }
+    },
+    {
+      "id": 15,
+      "type": "PreviewAny",
+      "pos": [
+        760,
+        700
+      ],
+      "size": [
+        340,
+        122
+      ],
+      "flags": {},
+      "order": 14,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "inputs": [
+        {
+          "localized_name": "source",
+          "name": "source",
+          "type": "*",
+          "link": 26
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "STRING",
+          "name": "STRING",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "title": "Pass 1 tile prompts",
+      "widgets_values": [],
+      "widgets_values_named": {}
+    },
+    {
+      "id": 16,
+      "type": "PreviewAny",
+      "pos": [
+        1130,
+        1000
+      ],
+      "size": [
+        340,
+        122
+      ],
+      "flags": {},
+      "order": 18,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "inputs": [
+        {
+          "localized_name": "source",
+          "name": "source",
+          "type": "*",
+          "link": 27
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "STRING",
+          "name": "STRING",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "title": "Pass 1 verify report",
+      "widgets_values": [],
+      "widgets_values_named": {}
+    },
+    {
+      "id": 17,
+      "type": "SaveImage",
+      "pos": [
+        1500,
+        60
+      ],
+      "size": [
+        400,
+        520
+      ],
+      "flags": {},
+      "order": 16,
+      "mode": 0,
+      "properties": {},
+      "inputs": [
+        {
+          "localized_name": "images",
+          "name": "images",
+          "type": "IMAGE",
+          "link": 28
+        },
+        {
+          "localized_name": "filename_prefix",
+          "name": "filename_prefix",
+          "type": "STRING",
+          "widget": {
+            "name": "filename_prefix"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "images",
+          "name": "images",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "GenerativeUpscaler/2x"
+      ],
+      "widgets_values_named": {
+        "filename_prefix": "GenerativeUpscaler/2x"
+      }
+    },
+    {
+      "id": 20,
+      "type": "ImageUpscaleWithModel",
+      "pos": [
+        1940,
+        60
+      ],
+      "size": [
+        340,
+        46
+      ],
+      "flags": {},
+      "order": 17,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "ImageUpscaleWithModel"
+      },
+      "inputs": [
+        {
+          "localized_name": "upscale_model",
+          "name": "upscale_model",
+          "type": "UPSCALE_MODEL",
+          "link": 29
+        },
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "link": 30
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "IMAGE",
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            31
+          ]
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "type": "ImageScaleBy",
+      "pos": [
+        1940,
+        170
+      ],
+      "size": [
+        340,
+        82
+      ],
+      "flags": {},
+      "order": 19,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "ImageScaleBy"
+      },
+      "inputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "link": 31
+        },
+        {
+          "localized_name": "upscale_method",
+          "name": "upscale_method",
+          "type": "COMBO",
+          "widget": {
+            "name": "upscale_method"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "scale_by",
+          "name": "scale_by",
+          "type": "FLOAT",
+          "widget": {
+            "name": "scale_by"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "IMAGE",
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            33,
+            39,
+            46
+          ]
+        }
+      ],
+      "title": "Canvas 4x",
+      "widgets_values": [
+        "lanczos",
+        0.5
+      ],
+      "widgets_values_named": {
+        "upscale_method": "lanczos",
+        "scale_by": 0.5
+      }
+    },
+    {
+      "id": 22,
+      "type": "GGUTilePrompts",
+      "pos": [
+        1940,
+        320
+      ],
+      "size": [
+        340,
+        238
+      ],
+      "flags": {},
+      "order": 20,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "GGUTilePrompts"
+      },
+      "inputs": [
+        {
+          "localized_name": "vlm",
+          "name": "vlm",
+          "type": "CLIP",
+          "link": 32
+        },
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "link": 33
+        },
+        {
+          "localized_name": "original",
+          "name": "original",
+          "type": "IMAGE",
+          "link": 34
+        },
+        {
+          "localized_name": "analysis",
+          "name": "analysis",
+          "type": "GGU_ANALYSIS",
+          "link": 35
+        },
+        {
+          "localized_name": "tile_size",
+          "name": "tile_size",
+          "type": "INT",
+          "widget": {
+            "name": "tile_size"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "overlap",
+          "name": "overlap",
+          "type": "INT",
+          "widget": {
+            "name": "overlap"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "creativity",
+          "name": "creativity",
+          "type": "COMBO",
+          "widget": {
+            "name": "creativity"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "max_length",
+          "name": "max_length",
+          "type": "INT",
+          "widget": {
+            "name": "max_length"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "seed",
+          "name": "seed",
+          "type": "INT",
+          "widget": {
+            "name": "seed"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "tiles",
+          "name": "tiles",
+          "type": "GGU_TILES",
+          "links": [
+            40
+          ]
+        },
+        {
+          "localized_name": "report",
+          "name": "report",
+          "type": "STRING",
+          "links": [
+            50
+          ]
+        }
+      ],
+      "widgets_values": [
+        1024,
+        128,
+        "balanced",
+        220,
+        0,
+        "fixed"
+      ],
+      "widgets_values_named": {
+        "tile_size": 1024,
+        "overlap": 128,
+        "creativity": "balanced",
+        "max_length": 220,
+        "seed": 0,
+        "control_after_generate": "fixed"
+      }
+    },
+    {
+      "id": 23,
+      "type": "GGUGenerativeTileRefine",
+      "pos": [
+        2310,
+        60
+      ],
+      "size": [
+        340,
+        374
+      ],
+      "flags": {},
+      "order": 21,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "GGUGenerativeTileRefine"
+      },
+      "inputs": [
+        {
+          "localized_name": "model",
+          "name": "model",
+          "type": "MODEL",
+          "link": 36
+        },
+        {
+          "localized_name": "clip",
+          "name": "clip",
+          "type": "CLIP",
+          "link": 37
+        },
+        {
+          "localized_name": "vae",
+          "name": "vae",
+          "type": "VAE",
+          "link": 38
+        },
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "link": 39
+        },
+        {
+          "localized_name": "original",
+          "name": "original",
+          "type": "IMAGE",
+          "link": 41
+        },
+        {
+          "localized_name": "tiles",
+          "name": "tiles",
+          "type": "GGU_TILES",
+          "link": 40
+        },
+        {
+          "localized_name": "seed",
+          "name": "seed",
+          "type": "INT",
+          "widget": {
+            "name": "seed"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "steps",
+          "name": "steps",
+          "type": "INT",
+          "widget": {
+            "name": "steps"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "cfg",
+          "name": "cfg",
+          "type": "FLOAT",
+          "widget": {
+            "name": "cfg"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "sampler_name",
+          "name": "sampler_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "sampler_name"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "scheduler",
+          "name": "scheduler",
+          "type": "COMBO",
+          "widget": {
+            "name": "scheduler"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "denoise",
+          "name": "denoise",
+          "type": "FLOAT",
+          "widget": {
+            "name": "denoise"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "detail_lock",
+          "name": "detail_lock",
+          "type": "FLOAT",
+          "widget": {
+            "name": "detail_lock"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "lock_radius",
+          "name": "lock_radius",
+          "type": "FLOAT",
+          "widget": {
+            "name": "lock_radius"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "structure_guard",
+          "name": "structure_guard",
+          "type": "FLOAT",
+          "widget": {
+            "name": "structure_guard"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            47
+          ]
+        },
+        {
+          "localized_name": "tiles",
+          "name": "tiles",
+          "type": "GGU_TILES",
+          "links": [
+            48
+          ]
+        }
+      ],
+      "widgets_values": [
+        2,
+        "fixed",
+        30,
+        4,
+        "euler",
+        "simple",
+        0.55,
+        1,
+        1.5,
+        1
+      ],
+      "widgets_values_named": {
+        "seed": 2,
+        "control_after_generate": "fixed",
+        "steps": 30,
+        "cfg": 4,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 0.55,
+        "detail_lock": 1,
+        "lock_radius": 1.5,
+        "structure_guard": 1
+      }
+    },
+    {
+      "id": 24,
+      "type": "GGUVerifyRepair",
+      "pos": [
+        2310,
+        640
+      ],
+      "size": [
+        340,
+        246
+      ],
+      "flags": {},
+      "order": 23,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "GGUVerifyRepair"
+      },
+      "inputs": [
+        {
+          "localized_name": "model",
+          "name": "model",
+          "type": "MODEL",
+          "link": 42
+        },
+        {
+          "localized_name": "clip",
+          "name": "clip",
+          "type": "CLIP",
+          "link": 43
+        },
+        {
+          "localized_name": "vae",
+          "name": "vae",
+          "type": "VAE",
+          "link": 44
+        },
+        {
+          "localized_name": "original",
+          "name": "original",
+          "type": "IMAGE",
+          "link": 45
+        },
+        {
+          "localized_name": "base",
+          "name": "base",
+          "type": "IMAGE",
+          "link": 46
+        },
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "link": 47
+        },
+        {
+          "localized_name": "tiles",
+          "name": "tiles",
+          "type": "GGU_TILES",
+          "link": 48
+        },
+        {
+          "localized_name": "max_rounds",
+          "name": "max_rounds",
+          "type": "INT",
+          "widget": {
+            "name": "max_rounds"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "difference_threshold",
+          "name": "difference_threshold",
+          "type": "FLOAT",
+          "widget": {
+            "name": "difference_threshold"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "max_length",
+          "name": "max_length",
+          "type": "INT",
+          "widget": {
+            "name": "max_length"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "vlm",
+          "name": "vlm",
+          "shape": 7,
+          "type": "CLIP",
+          "link": 49
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            52
+          ]
+        },
+        {
+          "localized_name": "report",
+          "name": "report",
+          "type": "STRING",
+          "links": [
+            51
+          ]
+        }
+      ],
+      "widgets_values": [
+        2,
+        0.06,
+        160
+      ],
+      "widgets_values_named": {
+        "max_rounds": 2,
+        "difference_threshold": 0.06,
+        "max_length": 160
+      }
+    },
+    {
+      "id": 25,
+      "type": "PreviewAny",
+      "pos": [
+        1940,
+        700
+      ],
+      "size": [
+        340,
+        122
+      ],
+      "flags": {},
+      "order": 22,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "inputs": [
+        {
+          "localized_name": "source",
+          "name": "source",
+          "type": "*",
+          "link": 50
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "STRING",
+          "name": "STRING",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "title": "Pass 2 tile prompts",
+      "widgets_values": [],
+      "widgets_values_named": {}
+    },
+    {
+      "id": 26,
+      "type": "PreviewAny",
+      "pos": [
+        2310,
+        1000
+      ],
+      "size": [
+        340,
+        122
+      ],
+      "flags": {},
+      "order": 25,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "inputs": [
+        {
+          "localized_name": "source",
+          "name": "source",
+          "type": "*",
+          "link": 51
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "STRING",
+          "name": "STRING",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "title": "Pass 2 verify report",
+      "widgets_values": [],
+      "widgets_values_named": {}
+    },
+    {
+      "id": 27,
+      "type": "SaveImage",
+      "pos": [
+        2680,
+        60
+      ],
+      "size": [
+        400,
+        520
+      ],
+      "flags": {},
+      "order": 24,
+      "mode": 0,
+      "properties": {},
+      "inputs": [
+        {
+          "localized_name": "images",
+          "name": "images",
+          "type": "IMAGE",
+          "link": 52
+        },
+        {
+          "localized_name": "filename_prefix",
+          "name": "filename_prefix",
+          "type": "STRING",
+          "widget": {
+            "name": "filename_prefix"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "images",
+          "name": "images",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "GenerativeUpscaler/4x"
+      ],
+      "widgets_values_named": {
+        "filename_prefix": "GenerativeUpscaler/4x"
+      }
+    },
+    {
+      "id": 28,
+      "type": "MarkdownNote",
+      "pos": [
+        20,
+        1240
+      ],
+      "size": [
+        720,
+        520
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "properties": {},
+      "inputs": [],
+      "outputs": [],
+      "title": "How to use",
+      "widgets_values": [
+        "## Geekatplay Generative Upscaler\n**Geekatplay Studio - Vladimir Chopine** · [geekatplay.com](https://www.geekatplay.com)\n\n1. Load your image in **Original image** and press Run.\n2. **Analyze Image** reads the picture once (medium, lighting, materials, real-world size).\n3. Every pass doubles the size: GAN upscale → **Tile Prompts** (a prompt per tile that knows where the tile sits and how much of the real world it covers) → **Generative Tile Refine** (new detail, colours locked to the original) → **Verify & Repair** (redraws tiles that drifted from the original).\n\n**Simpler:** use the one-node *GAP-Generative-Upscale* workflow and just set the scale.\n\n**Bigger here:** copy the *Pass 2* group, connect its canvas to the previous Verify & Repair output: 8x, 16x...\n\n**Models** (`models/...`): `diffusion_models/z_image_bf16` (Z-Image base, not turbo), `text_encoders/qwen_3_4b`, `vae/ae`, `text_encoders/qwen3vl_8b_int8_convrot` (or `qwen3vl_4b` for speed), `upscale_models/4x-UltraSharp`.\n\n**Tips**\n- More invented detail: creativity *inventive*, denoise 0.6. More faithful: *faithful*, denoise 0.45.\n- Rock, skin or fabric close-ups: set *scene_width_m* (for example 0.3) so deeper passes describe grains and fibres.\n- Keep the euler sampler; SDE samplers paint patterns.\n- Faces and text get less denoise automatically."
+      ],
+      "widgets_values_named": {
+        "text": "## Geekatplay Generative Upscaler\n**Geekatplay Studio - Vladimir Chopine** · [geekatplay.com](https://www.geekatplay.com)\n\n1. Load your image in **Original image** and press Run.\n2. **Analyze Image** reads the picture once (medium, lighting, materials, real-world size).\n3. Every pass doubles the size: GAN upscale → **Tile Prompts** (a prompt per tile that knows where the tile sits and how much of the real world it covers) → **Generative Tile Refine** (new detail, colours locked to the original) → **Verify & Repair** (redraws tiles that drifted from the original).\n\n**Simpler:** use the one-node *GAP-Generative-Upscale* workflow and just set the scale.\n\n**Bigger here:** copy the *Pass 2* group, connect its canvas to the previous Verify & Repair output: 8x, 16x...\n\n**Models** (`models/...`): `diffusion_models/z_image_bf16` (Z-Image base, not turbo), `text_encoders/qwen_3_4b`, `vae/ae`, `text_encoders/qwen3vl_8b_int8_convrot` (or `qwen3vl_4b` for speed), `upscale_models/4x-UltraSharp`.\n\n**Tips**\n- More invented detail: creativity *inventive*, denoise 0.6. More faithful: *faithful*, denoise 0.45.\n- Rock, skin or fabric close-ups: set *scene_width_m* (for example 0.3) so deeper passes describe grains and fibres.\n- Keep the euler sampler; SDE samplers paint patterns.\n- Faces and text get less denoise automatically."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      5,
+      0,
+      "MODEL"
+    ],
+    [
+      2,
+      4,
+      0,
+      8,
+      0,
+      "CLIP"
+    ],
+    [
+      3,
+      7,
+      0,
+      8,
+      1,
+      "IMAGE"
+    ],
+    [
+      4,
+      8,
+      1,
+      9,
+      0,
+      "STRING"
+    ],
+    [
+      5,
+      6,
+      0,
+      10,
+      0,
+      "UPSCALE_MODEL"
+    ],
+    [
+      6,
+      7,
+      0,
+      10,
+      1,
+      "IMAGE"
+    ],
+    [
+      7,
+      10,
+      0,
+      11,
+      0,
+      "IMAGE"
+    ],
+    [
+      8,
+      4,
+      0,
+      12,
+      0,
+      "CLIP"
+    ],
+    [
+      9,
+      11,
+      0,
+      12,
+      1,
+      "IMAGE"
+    ],
+    [
+      10,
+      7,
+      0,
+      12,
+      2,
+      "IMAGE"
+    ],
+    [
+      11,
+      8,
+      0,
+      12,
+      3,
+      "GGU_ANALYSIS"
+    ],
+    [
+      12,
+      5,
+      0,
+      13,
+      0,
+      "MODEL"
+    ],
+    [
+      13,
+      2,
+      0,
+      13,
+      1,
+      "CLIP"
+    ],
+    [
+      14,
+      3,
+      0,
+      13,
+      2,
+      "VAE"
+    ],
+    [
+      15,
+      11,
+      0,
+      13,
+      3,
+      "IMAGE"
+    ],
+    [
+      16,
+      12,
+      0,
+      13,
+      5,
+      "GGU_TILES"
+    ],
+    [
+      17,
+      7,
+      0,
+      13,
+      4,
+      "IMAGE"
+    ],
+    [
+      18,
+      5,
+      0,
+      14,
+      0,
+      "MODEL"
+    ],
+    [
+      19,
+      2,
+      0,
+      14,
+      1,
+      "CLIP"
+    ],
+    [
+      20,
+      3,
+      0,
+      14,
+      2,
+      "VAE"
+    ],
+    [
+      21,
+      7,
+      0,
+      14,
+      3,
+      "IMAGE"
+    ],
+    [
+      22,
+      11,
+      0,
+      14,
+      4,
+      "IMAGE"
+    ],
+    [
+      23,
+      13,
+      0,
+      14,
+      5,
+      "IMAGE"
+    ],
+    [
+      24,
+      13,
+      1,
+      14,
+      6,
+      "GGU_TILES"
+    ],
+    [
+      25,
+      4,
+      0,
+      14,
+      10,
+      "CLIP"
+    ],
+    [
+      26,
+      12,
+      1,
+      15,
+      0,
+      "STRING"
+    ],
+    [
+      27,
+      14,
+      1,
+      16,
+      0,
+      "STRING"
+    ],
+    [
+      28,
+      14,
+      0,
+      17,
+      0,
+      "IMAGE"
+    ],
+    [
+      29,
+      6,
+      0,
+      20,
+      0,
+      "UPSCALE_MODEL"
+    ],
+    [
+      30,
+      14,
+      0,
+      20,
+      1,
+      "IMAGE"
+    ],
+    [
+      31,
+      20,
+      0,
+      21,
+      0,
+      "IMAGE"
+    ],
+    [
+      32,
+      4,
+      0,
+      22,
+      0,
+      "CLIP"
+    ],
+    [
+      33,
+      21,
+      0,
+      22,
+      1,
+      "IMAGE"
+    ],
+    [
+      34,
+      7,
+      0,
+      22,
+      2,
+      "IMAGE"
+    ],
+    [
+      35,
+      8,
+      0,
+      22,
+      3,
+      "GGU_ANALYSIS"
+    ],
+    [
+      36,
+      5,
+      0,
+      23,
+      0,
+      "MODEL"
+    ],
+    [
+      37,
+      2,
+      0,
+      23,
+      1,
+      "CLIP"
+    ],
+    [
+      38,
+      3,
+      0,
+      23,
+      2,
+      "VAE"
+    ],
+    [
+      39,
+      21,
+      0,
+      23,
+      3,
+      "IMAGE"
+    ],
+    [
+      40,
+      22,
+      0,
+      23,
+      5,
+      "GGU_TILES"
+    ],
+    [
+      41,
+      7,
+      0,
+      23,
+      4,
+      "IMAGE"
+    ],
+    [
+      42,
+      5,
+      0,
+      24,
+      0,
+      "MODEL"
+    ],
+    [
+      43,
+      2,
+      0,
+      24,
+      1,
+      "CLIP"
+    ],
+    [
+      44,
+      3,
+      0,
+      24,
+      2,
+      "VAE"
+    ],
+    [
+      45,
+      7,
+      0,
+      24,
+      3,
+      "IMAGE"
+    ],
+    [
+      46,
+      21,
+      0,
+      24,
+      4,
+      "IMAGE"
+    ],
+    [
+      47,
+      23,
+      0,
+      24,
+      5,
+      "IMAGE"
+    ],
+    [
+      48,
+      23,
+      1,
+      24,
+      6,
+      "GGU_TILES"
+    ],
+    [
+      49,
+      4,
+      0,
+      24,
+      10,
+      "CLIP"
+    ],
+    [
+      50,
+      22,
+      1,
+      25,
+      0,
+      "STRING"
+    ],
+    [
+      51,
+      24,
+      1,
+      26,
+      0,
+      "STRING"
+    ],
+    [
+      52,
+      24,
+      0,
+      27,
+      0,
+      "IMAGE"
+    ]
+  ],
+  "groups": [
+    {
+      "id": 1,
+      "title": "Models",
+      "bounding": [
+        0,
+        0,
+        380,
+        880
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 2,
+      "title": "Original + analysis",
+      "bounding": [
+        385,
+        0,
+        350,
+        1180
+      ],
+      "color": "#8A8",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 3,
+      "title": "Pass 1 - 2x",
+      "bounding": [
+        745,
+        0,
+        1170,
+        1180
+      ],
+      "color": "#b06634",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 4,
+      "title": "Pass 2 - 4x",
+      "bounding": [
+        1925,
+        0,
+        1170,
+        1180
+      ],
+      "color": "#a1309b",
+      "font_size": 24,
+      "flags": {}
+    }
+  ],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.9,
+      "offset": [
+        416,
+        110
+      ]
+    }
+  },
+  "version": 0.4
+}
