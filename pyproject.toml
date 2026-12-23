@@ -1,12 +1,12 @@
 [project]
 name = "geekatplay-generative-upscaler"
-description = "Generative upscaler for ComfyUI that understands the picture: set one scale value; VLM analysis, zoom-aware prompts per tile, colour lock and structure guard, verify-and-repair. Z-Image by default. By Geekatplay Studio - Vladimir Chopine."
-version = "0.1.0"
+description = "Upscaler for ComfyUI that keeps the picture: set one scale value; SeedVR2 restoration in tiles, optional VLM-prompted detail pass with structure lock and verify-and-repair, before/after output. By Geekatplay Studio - Vladimir Chopine."
+version = "0.2.0"
 license = { file = "LICENSE" }
 authors = [{ name = "Geekatplay Studio - Vladimir Chopine", email = "info@geekatplay.com" }]
 readme = "README.md"
 requires-python = ">=3.10"
-keywords = ["comfyui", "upscale", "generative-upscale", "z-image", "qwen3-vl", "tiled", "super-resolution", "geekatplay"]
+keywords = ["comfyui", "upscale", "generative-upscale", "seedvr2", "z-image", "qwen3-vl", "tiled", "super-resolution", "geekatplay"]
 dependencies = []
 
 [project.urls]

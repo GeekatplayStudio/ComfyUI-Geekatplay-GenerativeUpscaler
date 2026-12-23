@@ -9,13 +9,12 @@ import comfy.samplers
 import comfy.utils
 from comfy_api.latest import io
 from comfy_extras.nodes_textgen import _generate_text
-from comfy_extras.nodes_upscale_model import ImageUpscaleWithModel
+from comfy_extras.nodes_seedvr import SeedVR2Conditioning, SeedVR2PostProcessing, SeedVR2Preprocess
 from nodes import VAEDecode, VAEEncode, common_ksampler
 
 from .core import (
     as_bool,
     as_text,
-    feather_mask,
     fit,
     frequency_lock,
     low_frequency_difference,
@@ -25,7 +24,7 @@ from .core import (
     pass_sizes,
     physical_span,
     resize,
-    structure_guard,
+    seam_masks,
     tile_grid,
 )
 
@@ -35,7 +34,7 @@ Analysis = io.Custom("GGU_ANALYSIS")
 Tiles = io.Custom("GGU_TILES")
 
 VLM_TOOLTIP = "A vision-language model loaded with Load CLIP, for example qwen3vl_8b (type stable_diffusion)."
-GAN_MAX_SIDE = 4096  # larger canvases are resized with lanczos; a 4x GAN output above this gets too big for RAM
+LOCK_RELEASE = 0.35  # below this noise level the structure lock lets go; held to the end it turns fine detail into hatching
 PEOPLE_DENOISE = 0.6
 TEXT_DENOISE = 0.4
 
@@ -61,7 +60,7 @@ TILE_PROMPT = """Image 1 is the whole picture; the red box marks one tile. Image
 The picture: {summary} Medium: {medium}. Lighting: {lighting}. Palette: {palette}.
 This tile shows about {span} of the real scene ({magnification:.1f}x larger than the original image).
 Write a prompt for a diffusion model that will redraw image 2 with fine detail. Image 1 is only context: name only what is visible inside image 2, then describe the detail a sharp {medium} shows at this scale: surface texture, micro-structure and material of what is there. {rule}
-Every thing you name must be clearly visible in image 2. Never add objects, people or text. Do not mention droplets, spray, dust, particles, petals, sparkles or other loose small things unless they are clearly visible in image 2. Do not describe composition, framing or camera.
+Every thing you name must be clearly visible in image 2. Never add objects, people or text. Do not mention freckles, moles, scars, droplets, spray, dust, particles, petals, sparkles or other small marks and loose things unless they are clearly visible in image 2. Do not describe composition, framing or camera.
 Reply with one JSON object only: {{"prompt": "40 to 80 words", "people": true if a face or body is visible, "text": true if letters, numbers or logos are visible}}"""
 
 VERIFY_PROMPT = """Image 1 is a region of the original picture. Image 2 is the same region after a generative upscale that should only add fine detail and sharpness.
@@ -76,30 +75,75 @@ def ask_vlm(clip, prompt, images, max_length, seed, node_id):
     return text.partition("</think>")[2].strip() or text.strip()
 
 
+def lanczos(image, width, height):
+    return comfy.utils.common_upscale(image.movedim(-1, 1), width, height, "lanczos", "disabled").movedim(1, -1).float().cpu().clamp(0, 1)
+
+
 def check_canvas(image, tiles):
     w, h = tiles["canvas"]
     if image.shape[2] != w or image.shape[1] != h:
         raise ValueError(f"Image is {image.shape[2]}x{image.shape[1]} but the tiles were planned for {w}x{h}. Connect the same canvas that went into Tile Prompts.")
 
 
-def render_tile(model, clip, vae, base, original, tiles, tile, seed, denoise, negative, prompt=None):
-    """img2img one tile of `base` and lock its low frequencies to the original, so colour drift cannot build up over passes."""
+def lock_structure(model, vae, reference, sigma, strength):
+    """Clone of `model` whose prediction takes its low frequencies from `reference` while the noise is above LOCK_RELEASE.
+
+    The shapes are settled by then, so the model draws its detail on what is there. Correcting the shapes
+    after sampling instead leaves the edges of whatever it invented as translucent ghosts.
+    """
+    def post_cfg(args):
+        denoised = args["denoised"]
+        if args["sigma"].max().item() < LOCK_RELEASE:
+            return denoised
+        pixels = vae.decode(args["model"].process_latent_out(denoised))[..., :3].float().cpu()
+        return args["model"].process_latent_in(vae.encode(frequency_lock(pixels, reference, sigma, strength))).to(denoised)
+
+    model = model.clone()
+    model.set_model_sampler_post_cfg_function(post_cfg)
+    return model
+
+
+def render_tile(model, clip, vae, init, original, tiles, tile, seed, denoise, negative, keep, prompt=None):
+    """img2img the tile crop `init`, leaving the `keep` pixels as they are, with colour, tone and shapes locked to the original."""
     render = tiles["render"]
-    x0, y0, x1, y1 = tile["box"]
-    crop = base[:, y0:y1, x0:x1, :3]
-    h, w = crop.shape[1:3]
-    pad_h, pad_w = -h % 16, -w % 16
-    pixels = F.pad(crop.movedim(-1, 1), (0, pad_w, 0, pad_h), mode="replicate").movedim(1, -1) if pad_h or pad_w else crop
+    h, w = init.shape[1:3]
+    pad = (0, -w % 16, 0, -h % 16)
+    reference = resize(original_region(original, tile["box"], tiles["canvas"]).float().cpu(), w, h)
+    pixels, reference = (F.pad(t.movedim(-1, 1), pad, mode="replicate").movedim(1, -1) for t in (init, reference))
     (latent,) = VAEEncode().encode(vae, pixels)
+    if keep.any():
+        latent["noise_mask"] = F.pad(1.0 - keep[None, None].float(), pad, mode="replicate")
+    sigma = render["lock_radius"] * tiles["magnification"]
+    if render["structure_lock"] > 0:
+        model = lock_structure(model, vae, reference, sigma, render["structure_lock"])
     positive = clip.encode_from_tokens_scheduled(clip.tokenize(prompt or tile["prompt"]))
     (samples,) = common_ksampler(model, seed, render["steps"], render["cfg"], render["sampler_name"], render["scheduler"],
                                  positive, negative, latent, denoise=denoise)
     (decoded,) = VAEDecode().decode(vae, samples)
-    out = decoded[:, :h, :w, :3].float().cpu()
-    reference = resize(original_region(original, tile["box"], tiles["canvas"]).float().cpu(), w, h)
-    sigma = render["lock_radius"] * tiles["magnification"]
-    locked = frequency_lock(out, reference, sigma, render["detail_lock"])
-    return structure_guard(locked, out, reference, crop.float().cpu(), sigma, render["structure_guard"])
+    return frequency_lock(decoded[..., :3].float().cpu(), reference, sigma, render["detail_lock"])[:, :h, :w]
+
+
+def restore(model, vae, image, tile_size, overlap, seed):
+    """Sharpen the resized canvas tile by tile with SeedVR2, which restores what is there without redrawing it."""
+    h, w = image.shape[1:3]
+    canvas = image[..., :3].float().cpu().clone()
+    done = torch.zeros((h, w), dtype=torch.bool)
+    boxes = tile_grid(w, h, tile_size, overlap)
+    pbar = comfy.utils.ProgressBar(len(boxes))
+    for box in boxes:
+        comfy.model_management.throw_exception_if_processing_interrupted()
+        x0, y0, x1, y1 = box
+        crop = canvas[:, y0:y1, x0:x1]
+        (latent,) = VAEEncode().encode(vae, SeedVR2Preprocess.execute(crop).result[0])
+        positive, negative = SeedVR2Conditioning.execute(model, latent).result
+        (samples,) = common_ksampler(model, seed, 1, 1.0, "euler", "simple", positive, negative, latent)
+        (decoded,) = VAEDecode().decode(vae, samples)
+        out = SeedVR2PostProcessing.execute(decoded, crop, "lab").result[0].float().cpu()
+        _, weight = seam_masks(done[y0:y1, x0:x1], box, w, h, max(1, overlap // 2))
+        canvas[:, y0:y1, x0:x1] = crop + weight[None, :, :, None] * (out - crop)
+        done[y0:y1, x0:x1] = True
+        pbar.update(1)
+    return canvas
 
 
 def analyze(vlm, image, notes, scene_width_m, max_length, seed, node_id):
@@ -160,18 +204,19 @@ def refine(model, clip, vae, image, original, tiles, render):
         return image, tiles
     w, h = tiles["canvas"]
     negative = clip.encode_from_tokens_scheduled(clip.tokenize(""))
-    acc = torch.zeros((image.shape[0], h, w, 3))
-    weight = torch.zeros((1, h, w, 1))
+    canvas = image[..., :3].float().cpu().clone()
+    done = torch.zeros((h, w), dtype=torch.bool)
     pbar = comfy.utils.ProgressBar(len(tiles["tiles"]))
     for i, tile in enumerate(tiles["tiles"]):
         comfy.model_management.throw_exception_if_processing_interrupted()
-        out = render_tile(model, clip, vae, image, original, tiles, tile, render["seed"] + i, render["denoise"] * tile["denoise_scale"], negative)
         x0, y0, x1, y1 = tile["box"]
-        m = feather_mask(tile["box"], w, h, tiles["overlap"]).clamp_min(1e-4)[None, :, :, None]
-        acc[:, y0:y1, x0:x1] += out * m
-        weight[:, y0:y1, x0:x1] += m
+        keep, weight = seam_masks(done[y0:y1, x0:x1], tile["box"], w, h, max(1, tiles["overlap"] // 2))
+        crop = canvas[:, y0:y1, x0:x1]
+        out = render_tile(model, clip, vae, crop, original, tiles, tile, render["seed"] + i, render["denoise"] * tile["denoise_scale"], negative, keep)
+        canvas[:, y0:y1, x0:x1] = crop + weight[None, :, :, None] * (out - crop)
+        done[y0:y1, x0:x1] = True
         pbar.update(1)
-    return acc / weight, tiles
+    return canvas, tiles
 
 
 def verify_repair(model, clip, vae, original, base, image, tiles, max_rounds, difference_threshold, vlm, max_length, node_id):
@@ -216,9 +261,11 @@ def verify_repair(model, clip, vae, original, base, image, tiles, max_rounds, di
             x0, y0, x1, y1 = tile["box"]
             denoise = render["denoise"] * tile["denoise_scale"] * 0.7 ** (round_index + 1)
             prompt = f"{fix}. {tile['prompt']}" if fix else None
-            out = render_tile(model, clip, vae, base, original, tiles, tile, render["seed"] + 7919 * (round_index + 1) + i, denoise, negative, prompt)
-            m = feather_mask(tile["box"], w, h, tiles["overlap"])[None, :, :, None]
-            candidate = image[:, y0:y1, x0:x1] * (1 - m) + out * m
+            crop = image[:, y0:y1, x0:x1]
+            keep, weight = seam_masks(torch.ones(crop.shape[1:3], dtype=torch.bool), tile["box"], w, h, max(1, tiles["overlap"] // 2))
+            init = torch.where(keep[None, :, :, None], crop, base[:, y0:y1, x0:x1, :3].float().cpu())
+            out = render_tile(model, clip, vae, init, original, tiles, tile, render["seed"] + 7919 * (round_index + 1) + i, denoise, negative, keep, prompt)
+            candidate = crop + weight[None, :, :, None] * (out - crop)
             new_diff = low_frequency_difference(candidate[:1], original_region(original[:1], tile["box"], tiles["canvas"]))
             # a colour failure must improve; a VLM failure may not get noticeably worse
             if new_diff < diff or (from_vlm and new_diff <= diff + 0.01):
@@ -275,7 +322,7 @@ class TilePrompts(io.ComfyNode):
                 io.Image.Input("original", tooltip="The original image, used to work out the magnification."),
                 Analysis.Input("analysis"),
                 io.Int.Input("tile_size", default=1024, min=256, max=4096, step=64, tooltip="Use the native resolution of the detail model (1024 for Z-Image)."),
-                io.Int.Input("overlap", default=128, min=0, max=1024, step=8, tooltip="Overlap between tiles; all of it is used as a soft blend zone."),
+                io.Int.Input("overlap", default=128, min=0, max=1024, step=8, tooltip="Overlap between tiles. Half of it is kept from the finished neighbour as context."),
                 io.Combo.Input("creativity", options=list(CREATIVITY_RULES), default="balanced"),
                 io.Int.Input("max_length", default=220, min=32, max=2048, advanced=True),
                 io.Int.Input("seed", default=0, min=0, max=0xffffffffffffffff, control_after_generate=io.ControlAfterGenerate.fixed),
@@ -309,19 +356,19 @@ class GenerativeTileRefine(io.ComfyNode):
             node_id="GGUGenerativeTileRefine",
             display_name="Generative Tile Refine | GAP Generative Upscaler",
             category=CATEGORY,
-            description="Redraws every tile with its own prompt, keeps the colour and tone of the canvas through a frequency lock, and blends the tiles with soft overlaps.",
+            description="Redraws every tile with its own prompt. Shapes are locked to the original while they form, colour and tone afterwards, and each tile continues its finished neighbours so nothing is cross-faded.",
             inputs=[
                 io.Model.Input("model"),
                 io.Clip.Input("clip", tooltip="Text encoder of the detail model."),
                 io.Vae.Input("vae"),
-                io.Image.Input("image", tooltip="The upscaled canvas the tiles were planned on."),
+                io.Image.Input("image", tooltip="The restored canvas the tiles were planned on."),
                 io.Image.Input("original", tooltip="The original image. Colour and tone are locked to it."),
                 Tiles.Input("tiles"),
                 *SAMPLER_INPUTS,
-                io.Float.Input("denoise", default=0.55, min=0.0, max=1.0, step=0.01, tooltip="How much each tile is redrawn. The detail lock keeps colours and shapes, so 0.5-0.6 is safe. Tiles with faces or text use less automatically. Prefer euler: SDE samplers invent patterns."),
+                io.Float.Input("denoise", default=0.3, min=0.0, max=1.0, step=0.01, tooltip="How much each tile is redrawn. On a restored canvas 0.2-0.4 adds texture; more makes the model repaint and soften. Tiles with faces or text use less automatically."),
                 io.Float.Input("detail_lock", default=1.0, min=0.0, max=1.0, step=0.05, tooltip="1 = colours, tone and shapes come from the original and only new fine detail comes from the model. 0 = off."),
                 io.Float.Input("lock_radius", default=1.5, min=0.1, max=16.0, step=0.1, tooltip="Lock blur radius in original-image pixels. Lower keeps more of the original, higher lets the model change more."),
-                io.Float.Input("structure_guard", default=1.0, min=0.0, max=1.0, step=0.05, tooltip="Where the model changed shapes (invented objects, ghost overlays) the clean canvas is used instead. 1 = full, 0 = off."),
+                io.Float.Input("structure_lock", default=1.0, min=0.0, max=1.0, step=0.05, tooltip="At every sampling step the low frequencies of the prediction are replaced with those of the original until the shapes are settled, so the model draws detail on the existing shapes and cannot invent new ones. 1 = full, 0 = off (plain img2img)."),
             ],
             outputs=[
                 io.Image.Output(display_name="image"),
@@ -330,9 +377,9 @@ class GenerativeTileRefine(io.ComfyNode):
         )
 
     @classmethod
-    def execute(cls, model, clip, vae, image, original, tiles, seed, steps, cfg, sampler_name, scheduler, denoise, detail_lock, lock_radius, structure_guard) -> io.NodeOutput:
+    def execute(cls, model, clip, vae, image, original, tiles, seed, steps, cfg, sampler_name, scheduler, denoise, detail_lock, lock_radius, structure_lock) -> io.NodeOutput:
         render = {"seed": seed, "steps": steps, "cfg": cfg, "sampler_name": sampler_name, "scheduler": scheduler,
-                  "denoise": denoise, "detail_lock": detail_lock, "lock_radius": lock_radius, "structure_guard": structure_guard}
+                  "denoise": denoise, "detail_lock": detail_lock, "lock_radius": lock_radius, "structure_lock": structure_lock}
         return io.NodeOutput(*refine(model, clip, vae, image, original, tiles, render))
 
 
@@ -369,6 +416,30 @@ class VerifyRepair(io.ComfyNode):
         return io.NodeOutput(*verify_repair(model, clip, vae, original, base, image, tiles, max_rounds, difference_threshold, vlm, max_length, cls.hidden.unique_id))
 
 
+class RestoreTiles(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(
+            node_id="GGURestoreTiles",
+            display_name="Restore Tiles (SeedVR2) | GAP Generative Upscaler",
+            category=CATEGORY,
+            description="Sharpens an already resized image with SeedVR2, tile by tile, so any size fits in memory. It restores what is there and does not redraw it.",
+            inputs=[
+                io.Model.Input("model", tooltip="SeedVR2 model."),
+                io.Vae.Input("vae", tooltip="SeedVR2 VAE."),
+                io.Image.Input("image", tooltip="The image resized to the target size."),
+                io.Int.Input("tile_size", default=1024, min=256, max=4096, step=64),
+                io.Int.Input("overlap", default=128, min=0, max=1024, step=8),
+                io.Int.Input("seed", default=0, min=0, max=0xffffffffffffffff, control_after_generate=io.ControlAfterGenerate.fixed),
+            ],
+            outputs=[io.Image.Output(display_name="image")],
+        )
+
+    @classmethod
+    def execute(cls, model, vae, image, tile_size, overlap, seed) -> io.NodeOutput:
+        return io.NodeOutput(restore(model, vae, image, tile_size, overlap, seed))
+
+
 class GenerativeUpscale(io.ComfyNode):
     @classmethod
     def define_schema(cls):
@@ -376,61 +447,68 @@ class GenerativeUpscale(io.ComfyNode):
             node_id="GGUGenerativeUpscale",
             display_name="Generative Upscale | GAP Generative Upscaler",
             category=CATEGORY,
-            description="Makes the image `scale` times larger in one node: analysis, then passes of at most 2x, each with tile prompts, generative refine and verify & repair.",
+            description="Makes the image `scale` times larger in one node, in one pass of up to 4x and then passes of up to 2x. The first pass is restored with SeedVR2. Every pass can then add generated detail tile by tile, each tile with its own prompt, checked against the original.",
             inputs=[
                 io.Image.Input("image", tooltip="The original image."),
-                io.Float.Input("scale", default=4.0, min=1.0, max=64.0, step=0.5, display_name="scale (x times larger)", tooltip="Final size = original size x scale, for example 4 turns 1024 px into 4096 px. Passes of at most 2x are planned automatically. 1 only adds detail."),
-                io.Clip.Input("vlm", tooltip=VLM_TOOLTIP),
-                io.Model.Input("model", tooltip="Detail model. Z-Image (base, not turbo) gave the best fidelity that fits a 24 GB GPU."),
-                io.Clip.Input("clip", tooltip="Text encoder of the detail model."),
-                io.Vae.Input("vae"),
-                io.UpscaleModel.Input("upscale_model", optional=True, tooltip="GAN upscaler for the canvas of each pass (4x-UltraSharp). Without it, or above 4096 px, the canvas is resized with lanczos."),
+                io.Float.Input("scale", default=4.0, min=1.0, max=64.0, step=0.5, display_name="scale (x times larger)", tooltip="Final size = original size x scale, for example 4 turns 1024 px into 4096 px. The passes are planned automatically."),
+                io.Model.Input("restore_model", tooltip="SeedVR2 model. It sharpens the first pass (up to 4x) and keeps shapes, faces and colours as they are."),
+                io.Vae.Input("restore_vae", tooltip="SeedVR2 VAE."),
+                io.Float.Input("detail", default=0.0, min=0.0, max=1.0, step=0.01, tooltip="How much the detail model redraws each tile after restoring. 0 = restoration only, the most faithful; beyond 4x the image is then only resized. Faces and text use less automatically. Needs vlm, model, clip and vae."),
+                io.Clip.Input("vlm", optional=True, tooltip=VLM_TOOLTIP + " Writes the tile prompts and checks the result."),
+                io.Model.Input("model", optional=True, tooltip="Detail model (Z-Image base)."),
+                io.Clip.Input("clip", optional=True, tooltip="Text encoder of the detail model."),
+                io.Vae.Input("vae", optional=True, tooltip="VAE of the detail model."),
                 io.Combo.Input("creativity", options=list(CREATIVITY_RULES), default="balanced"),
-                io.Float.Input("denoise", default=0.55, min=0.0, max=1.0, step=0.01, tooltip="How much each tile is redrawn. Faces and text use less automatically."),
                 io.String.Input("notes", multiline=True, default="", tooltip="Optional facts for the analysis, for example 'macro photo of granite'."),
                 io.Float.Input("scene_width_m", default=0.0, min=0.0, max=1e7, step=0.001, tooltip="Real-world width of the scene in metres. 0 = estimated by the VLM."),
                 io.Int.Input("verify_rounds", default=2, min=0, max=8, tooltip="Repair rounds per pass. 0 only checks and reports."),
                 io.Int.Input("seed", default=0, min=0, max=0xffffffffffffffff, control_after_generate=io.ControlAfterGenerate.fixed),
                 io.Int.Input("tile_size", default=1024, min=256, max=4096, step=64, advanced=True),
                 io.Int.Input("overlap", default=128, min=0, max=1024, step=8, advanced=True),
-                io.Int.Input("steps", default=30, min=1, max=100, advanced=True, tooltip="30 for Z-Image; 8 for turbo models."),
-                io.Float.Input("cfg", default=4.0, min=0.0, max=30.0, step=0.1, advanced=True, tooltip="4 for Z-Image; 1 for turbo models."),
+                io.Int.Input("steps", default=30, min=1, max=100, advanced=True),
+                io.Float.Input("cfg", default=4.0, min=0.0, max=30.0, step=0.1, advanced=True),
                 io.Combo.Input("sampler_name", options=comfy.samplers.KSampler.SAMPLERS, default="euler", advanced=True),
                 io.Combo.Input("scheduler", options=comfy.samplers.KSampler.SCHEDULERS, default="simple", advanced=True),
                 io.Float.Input("detail_lock", default=1.0, min=0.0, max=1.0, step=0.05, advanced=True),
                 io.Float.Input("lock_radius", default=1.5, min=0.1, max=16.0, step=0.1, advanced=True),
-                io.Float.Input("structure_guard", default=1.0, min=0.0, max=1.0, step=0.05, advanced=True, tooltip="Where the model changed shapes (invented objects, ghost overlays) the clean canvas is used instead. 1 = full, 0 = off."),
+                io.Float.Input("structure_lock", default=1.0, min=0.0, max=1.0, step=0.05, advanced=True, tooltip="At every sampling step the low frequencies of the prediction are replaced with those of the original until the shapes are settled, so the model draws detail on the existing shapes and cannot invent new ones. 1 = full, 0 = off (plain img2img)."),
                 io.Float.Input("difference_threshold", default=0.06, min=0.0, max=1.0, step=0.005, advanced=True),
             ],
             outputs=[
                 io.Image.Output(display_name="image"),
+                io.Image.Output(display_name="before", tooltip="The original stretched to the new size, for a before/after comparison."),
                 io.String.Output(display_name="report"),
             ],
             hidden=[io.Hidden.unique_id],
         )
 
     @classmethod
-    def execute(cls, image, scale, vlm, model, clip, vae, creativity, denoise, notes, scene_width_m, verify_rounds, seed, tile_size, overlap,
-                steps, cfg, sampler_name, scheduler, detail_lock, lock_radius, structure_guard, difference_threshold, upscale_model=None) -> io.NodeOutput:
+    def execute(cls, image, scale, restore_model, restore_vae, detail, creativity, notes, scene_width_m, verify_rounds, seed, tile_size, overlap, steps, cfg,
+                sampler_name, scheduler, detail_lock, lock_radius, structure_lock, difference_threshold, vlm=None, model=None, clip=None, vae=None) -> io.NodeOutput:
         node_id = cls.hidden.unique_id
         original = image[..., :3]
         h, w = original.shape[1:3]
         sizes = pass_sizes(w, h, scale)
         lines = [f"{w}x{h} -> {sizes[-1][0]}x{sizes[-1][1]} ({scale:g}x) in {len(sizes)} pass(es): " + ", ".join(f"{a}x{b}" for a, b in sizes)]
-        analysis = analyze(vlm, original, notes, scene_width_m, 512, seed, node_id)
-        lines.append("analysis: " + json.dumps(analysis))
+        if detail > 0:
+            if None in (vlm, model, clip, vae):
+                raise ValueError("The detail pass needs vlm, model, clip and vae. Connect them or set detail to 0.")
+            analysis = analyze(vlm, original, notes, scene_width_m, 512, seed, node_id)
+            lines.append("analysis: " + json.dumps(analysis))
         current = original
         for k, (pw, ph) in enumerate(sizes):
-            if upscale_model is not None and max(current.shape[1:3]) <= GAN_MAX_SIDE:
-                current = ImageUpscaleWithModel.execute(upscale_model, current).result[0]
-            base = comfy.utils.common_upscale(current.movedim(-1, 1), pw, ph, "lanczos", "disabled").movedim(1, -1).float().cpu().clamp(0, 1)
-            tiles, report = plan_tiles(vlm, base, original, analysis, tile_size, overlap, creativity, 220, seed + 1000 * k, node_id)
-            render = {"seed": seed + 1000 * k, "steps": steps, "cfg": cfg, "sampler_name": sampler_name, "scheduler": scheduler,
-                      "denoise": denoise, "detail_lock": detail_lock, "lock_radius": lock_radius, "structure_guard": structure_guard}
-            refined, tiles = refine(model, clip, vae, base, original, tiles, render)
-            current, verify_report = verify_repair(model, clip, vae, original, base, refined, tiles, verify_rounds, difference_threshold, vlm, 160, node_id)
-            lines += [f"--- pass {k + 1}: {pw}x{ph}", report, verify_report]
-        return io.NodeOutput(current, "\n".join(lines))
+            current = lanczos(current, pw, ph)
+            if k == 0:  # a second restore of restored pixels stylises them and shows the borders of its attention windows
+                current = restore(restore_model, restore_vae, current, tile_size, overlap, seed)
+            lines.append(f"--- pass {k + 1}: {pw}x{ph}" + (", restored" if k == 0 else ""))
+            if detail > 0:
+                tiles, report = plan_tiles(vlm, current, original, analysis, tile_size, overlap, creativity, 220, seed + 1000 * k, node_id)
+                render = {"seed": seed + 1000 * k, "steps": steps, "cfg": cfg, "sampler_name": sampler_name, "scheduler": scheduler,
+                          "denoise": detail, "detail_lock": detail_lock, "lock_radius": lock_radius, "structure_lock": structure_lock}
+                refined, tiles = refine(model, clip, vae, current, original, tiles, render)
+                current, verify_report = verify_repair(model, clip, vae, original, current, refined, tiles, verify_rounds, difference_threshold, vlm, 160, node_id)
+                lines += [report, verify_report]
+        return io.NodeOutput(current, lanczos(original, *sizes[-1]), "\n".join(lines))
 
 
-NODES = [GenerativeUpscale, AnalyzeImage, TilePrompts, GenerativeTileRefine, VerifyRepair]
+NODES = [GenerativeUpscale, RestoreTiles, AnalyzeImage, TilePrompts, GenerativeTileRefine, VerifyRepair]

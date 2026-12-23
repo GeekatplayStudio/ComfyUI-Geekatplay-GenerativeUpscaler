@@ -1,11 +1,11 @@
 {
-  "id": "49ba7a2f-f0ac-4078-a422-6dffd0b1a3c7",
+  "id": "4ce398c1-fbf5-41e2-8501-a436c2666447",
   "revision": 0,
-  "last_node_id": 11,
-  "last_link_id": 9,
+  "last_node_id": 13,
+  "last_link_id": 7,
   "nodes": [
     {
-      "id": 1,
+      "id": 6,
       "type": "UNETLoader",
       "pos": [
         20,
@@ -47,309 +47,18 @@
           "name": "MODEL",
           "type": "MODEL",
           "links": [
-            1
+            2
           ]
         }
       ],
-      "title": "Detail model (Z-Image)",
+      "title": "Restore model (SeedVR2)",
       "widgets_values": [
-        "z_image_bf16.safetensors",
+        "seedvr2_7b_int8_convrot.safetensors",
         "default"
       ],
       "widgets_values_named": {
-        "unet_name": "z_image_bf16.safetensors",
+        "unet_name": "seedvr2_7b_int8_convrot.safetensors",
         "weight_dtype": "default"
-      }
-    },
-    {
-      "id": 2,
-      "type": "CLIPLoader",
-      "pos": [
-        20,
-        320
-      ],
-      "size": [
-        340,
-        106
-      ],
-      "flags": {},
-      "order": 1,
-      "mode": 0,
-      "properties": {
-        "Node name for S&R": "CLIPLoader"
-      },
-      "inputs": [
-        {
-          "localized_name": "clip_name",
-          "name": "clip_name",
-          "type": "COMBO",
-          "widget": {
-            "name": "clip_name"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "type",
-          "name": "type",
-          "type": "COMBO",
-          "widget": {
-            "name": "type"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "device",
-          "name": "device",
-          "shape": 7,
-          "type": "COMBO",
-          "widget": {
-            "name": "device"
-          },
-          "link": null
-        }
-      ],
-      "outputs": [
-        {
-          "localized_name": "CLIP",
-          "name": "CLIP",
-          "type": "CLIP",
-          "links": [
-            5
-          ]
-        }
-      ],
-      "title": "Detail model text encoder",
-      "widgets_values": [
-        "qwen_3_4b.safetensors",
-        "lumina2",
-        "default"
-      ],
-      "widgets_values_named": {
-        "clip_name": "qwen_3_4b.safetensors",
-        "type": "lumina2",
-        "device": "default"
-      }
-    },
-    {
-      "id": 3,
-      "type": "VAELoader",
-      "pos": [
-        20,
-        480
-      ],
-      "size": [
-        340,
-        58
-      ],
-      "flags": {},
-      "order": 2,
-      "mode": 0,
-      "properties": {
-        "Node name for S&R": "VAELoader"
-      },
-      "inputs": [
-        {
-          "localized_name": "vae_name",
-          "name": "vae_name",
-          "type": "COMBO",
-          "widget": {
-            "name": "vae_name"
-          },
-          "link": null
-        }
-      ],
-      "outputs": [
-        {
-          "localized_name": "VAE",
-          "name": "VAE",
-          "type": "VAE",
-          "links": [
-            6
-          ]
-        }
-      ],
-      "widgets_values": [
-        "ae.safetensors"
-      ],
-      "widgets_values_named": {
-        "vae_name": "ae.safetensors"
-      }
-    },
-    {
-      "id": 4,
-      "type": "CLIPLoader",
-      "pos": [
-        20,
-        590
-      ],
-      "size": [
-        340,
-        106
-      ],
-      "flags": {},
-      "order": 3,
-      "mode": 0,
-      "properties": {
-        "Node name for S&R": "CLIPLoader"
-      },
-      "inputs": [
-        {
-          "localized_name": "clip_name",
-          "name": "clip_name",
-          "type": "COMBO",
-          "widget": {
-            "name": "clip_name"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "type",
-          "name": "type",
-          "type": "COMBO",
-          "widget": {
-            "name": "type"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "device",
-          "name": "device",
-          "shape": 7,
-          "type": "COMBO",
-          "widget": {
-            "name": "device"
-          },
-          "link": null
-        }
-      ],
-      "outputs": [
-        {
-          "localized_name": "CLIP",
-          "name": "CLIP",
-          "type": "CLIP",
-          "links": [
-            3
-          ]
-        }
-      ],
-      "title": "Vision model (Qwen3-VL)",
-      "widgets_values": [
-        "qwen3vl_8b_int8_convrot.safetensors",
-        "stable_diffusion",
-        "default"
-      ],
-      "widgets_values_named": {
-        "clip_name": "qwen3vl_8b_int8_convrot.safetensors",
-        "type": "stable_diffusion",
-        "device": "default"
-      }
-    },
-    {
-      "id": 5,
-      "type": "ModelSamplingAuraFlow",
-      "pos": [
-        20,
-        180
-      ],
-      "size": [
-        340,
-        82
-      ],
-      "flags": {},
-      "order": 7,
-      "mode": 0,
-      "properties": {
-        "Node name for S&R": "ModelSamplingAuraFlow"
-      },
-      "inputs": [
-        {
-          "localized_name": "model",
-          "name": "model",
-          "type": "MODEL",
-          "link": 1
-        },
-        {
-          "localized_name": "shift",
-          "name": "shift",
-          "type": "FLOAT",
-          "widget": {
-            "name": "shift"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "sampling",
-          "name": "sampling",
-          "shape": 7,
-          "type": "COMBO",
-          "widget": {
-            "name": "sampling"
-          },
-          "link": null
-        }
-      ],
-      "outputs": [
-        {
-          "localized_name": "MODEL",
-          "name": "MODEL",
-          "type": "MODEL",
-          "links": [
-            4
-          ]
-        }
-      ],
-      "widgets_values": [
-        3,
-        "flow"
-      ],
-      "widgets_values_named": {
-        "shift": 3,
-        "sampling": "flow"
-      }
-    },
-    {
-      "id": 6,
-      "type": "UpscaleModelLoader",
-      "pos": [
-        20,
-        750
-      ],
-      "size": [
-        340,
-        58
-      ],
-      "flags": {},
-      "order": 4,
-      "mode": 0,
-      "properties": {
-        "Node name for S&R": "UpscaleModelLoader"
-      },
-      "inputs": [
-        {
-          "localized_name": "model_name",
-          "name": "model_name",
-          "type": "COMBO",
-          "widget": {
-            "name": "model_name"
-          },
-          "link": null
-        }
-      ],
-      "outputs": [
-        {
-          "localized_name": "UPSCALE_MODEL",
-          "name": "UPSCALE_MODEL",
-          "type": "UPSCALE_MODEL",
-          "links": [
-            7
-          ]
-        }
-      ],
-      "widgets_values": [
-        "4x-UltraSharp.pth"
-      ],
-      "widgets_values_named": {
-        "model_name": "4x-UltraSharp.pth"
       }
     },
     {
@@ -364,7 +73,7 @@
         460
       ],
       "flags": {},
-      "order": 5,
+      "order": 1,
       "mode": 0,
       "properties": {
         "Node name for S&R": "LoadImage"
@@ -386,7 +95,7 @@
           "name": "IMAGE",
           "type": "IMAGE",
           "links": [
-            2
+            1
           ]
         },
         {
@@ -415,10 +124,10 @@
       ],
       "size": [
         400,
-        596
+        616
       ],
       "flags": {},
-      "order": 8,
+      "order": 4,
       "mode": 0,
       "properties": {
         "Node name for S&R": "GGUGenerativeUpscale"
@@ -428,7 +137,7 @@
           "localized_name": "image",
           "name": "image",
           "type": "IMAGE",
-          "link": 2
+          "link": 1
         },
         {
           "localized_name": "scale (x times larger)",
@@ -440,28 +149,25 @@
           "link": null
         },
         {
-          "localized_name": "vlm",
-          "name": "vlm",
-          "type": "CLIP",
+          "localized_name": "restore_model",
+          "name": "restore_model",
+          "type": "MODEL",
+          "link": 2
+        },
+        {
+          "localized_name": "restore_vae",
+          "name": "restore_vae",
+          "type": "VAE",
           "link": 3
         },
         {
-          "localized_name": "model",
-          "name": "model",
-          "type": "MODEL",
-          "link": 4
-        },
-        {
-          "localized_name": "clip",
-          "name": "clip",
-          "type": "CLIP",
-          "link": 5
-        },
-        {
-          "localized_name": "vae",
-          "name": "vae",
-          "type": "VAE",
-          "link": 6
+          "localized_name": "detail",
+          "name": "detail",
+          "type": "FLOAT",
+          "widget": {
+            "name": "detail"
+          },
+          "link": null
         },
         {
           "localized_name": "creativity",
@@ -469,15 +175,6 @@
           "type": "COMBO",
           "widget": {
             "name": "creativity"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "denoise",
-          "name": "denoise",
-          "type": "FLOAT",
-          "widget": {
-            "name": "denoise"
           },
           "link": null
         },
@@ -590,11 +287,11 @@
           "link": null
         },
         {
-          "localized_name": "structure_guard",
-          "name": "structure_guard",
+          "localized_name": "structure_lock",
+          "name": "structure_lock",
           "type": "FLOAT",
           "widget": {
-            "name": "structure_guard"
+            "name": "structure_lock"
           },
           "link": null
         },
@@ -608,11 +305,32 @@
           "link": null
         },
         {
-          "localized_name": "upscale_model",
-          "name": "upscale_model",
+          "localized_name": "vlm",
+          "name": "vlm",
           "shape": 7,
-          "type": "UPSCALE_MODEL",
-          "link": 7
+          "type": "CLIP",
+          "link": null
+        },
+        {
+          "localized_name": "model",
+          "name": "model",
+          "shape": 7,
+          "type": "MODEL",
+          "link": null
+        },
+        {
+          "localized_name": "clip",
+          "name": "clip",
+          "shape": 7,
+          "type": "CLIP",
+          "link": null
+        },
+        {
+          "localized_name": "vae",
+          "name": "vae",
+          "shape": 7,
+          "type": "VAE",
+          "link": null
         }
       ],
       "outputs": [
@@ -621,7 +339,16 @@
           "name": "image",
           "type": "IMAGE",
           "links": [
-            8
+            4,
+            7
+          ]
+        },
+        {
+          "localized_name": "before",
+          "name": "before",
+          "type": "IMAGE",
+          "links": [
+            6
           ]
         },
         {
@@ -629,14 +356,14 @@
           "name": "report",
           "type": "STRING",
           "links": [
-            9
+            5
           ]
         }
       ],
       "widgets_values": [
         4,
+        0,
         "balanced",
-        0.55,
         "",
         0,
         2,
@@ -655,8 +382,8 @@
       ],
       "widgets_values_named": {
         "scale": 4,
+        "detail": 0,
         "creativity": "balanced",
-        "denoise": 0.55,
         "notes": "",
         "scene_width_m": 0,
         "verify_rounds": 2,
@@ -670,7 +397,7 @@
         "scheduler": "simple",
         "detail_lock": 1,
         "lock_radius": 1.5,
-        "structure_guard": 1,
+        "structure_lock": 1,
         "difference_threshold": 0.06
       }
     },
@@ -682,11 +409,11 @@
         60
       ],
       "size": [
-        560,
+        520,
         620
       ],
       "flags": {},
-      "order": 9,
+      "order": 5,
       "mode": 0,
       "properties": {},
       "inputs": [
@@ -694,7 +421,7 @@
           "localized_name": "images",
           "name": "images",
           "type": "IMAGE",
-          "link": 8
+          "link": 4
         },
         {
           "localized_name": "filename_prefix",
@@ -726,14 +453,14 @@
       "type": "PreviewAny",
       "pos": [
         780,
-        820
+        760
       ],
       "size": [
         400,
-        122
+        300
       ],
       "flags": {},
-      "order": 10,
+      "order": 7,
       "mode": 0,
       "properties": {
         "Node name for S&R": "PreviewAny"
@@ -743,7 +470,7 @@
           "localized_name": "source",
           "name": "source",
           "type": "*",
-          "link": 9
+          "link": 5
         }
       ],
       "outputs": [
@@ -760,6 +487,99 @@
     },
     {
       "id": 11,
+      "type": "ImageCompare",
+      "pos": [
+        1780,
+        60
+      ],
+      "size": [
+        620,
+        760
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "ImageCompare"
+      },
+      "inputs": [
+        {
+          "localized_name": "compare_view",
+          "name": "compare_view",
+          "type": "IMAGECOMPARE",
+          "widget": {
+            "name": "compare_view"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "image_a",
+          "name": "image_a",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 6
+        },
+        {
+          "localized_name": "image_b",
+          "name": "image_b",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 7
+        }
+      ],
+      "outputs": [],
+      "title": "Before / After",
+      "widgets_values": [],
+      "widgets_values_named": {}
+    },
+    {
+      "id": 12,
+      "type": "VAELoader",
+      "pos": [
+        20,
+        200
+      ],
+      "size": [
+        340,
+        58
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "VAELoader"
+      },
+      "inputs": [
+        {
+          "localized_name": "vae_name",
+          "name": "vae_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "vae_name"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "VAE",
+          "name": "VAE",
+          "type": "VAE",
+          "links": [
+            3
+          ]
+        }
+      ],
+      "title": "Restore VAE (SeedVR2)",
+      "widgets_values": [
+        "seedvr2_ema_vae_fp16.safetensors"
+      ],
+      "widgets_values_named": {
+        "vae_name": "seedvr2_ema_vae_fp16.safetensors"
+      }
+    },
+    {
+      "id": 13,
       "type": "MarkdownNote",
       "pos": [
         400,
@@ -767,20 +587,20 @@
       ],
       "size": [
         360,
-        620
+        560
       ],
       "flags": {},
-      "order": 6,
+      "order": 3,
       "mode": 0,
       "properties": {},
       "inputs": [],
       "outputs": [],
       "title": "How to use",
       "widgets_values": [
-        "## Geekatplay Generative Upscaler\n**Geekatplay Studio - Vladimir Chopine** · [geekatplay.com](https://www.geekatplay.com)\n\n1. Load your image in **Original image**.\n2. Set **scale (x times larger)** on *Generative Upscale*: 2, 3, 4, 8, 16... The final size is the original size x scale.\n3. Press Run. The node plans passes of at most 2x and runs each one: tile prompts written by the VLM, generative refine with colours locked to the original, then verify & repair.\n\n**Models** (`models/...`): `diffusion_models/z_image_bf16` (Z-Image base, not turbo: best fidelity on 24 GB), `text_encoders/qwen_3_4b`, `vae/ae`, `text_encoders/qwen3vl_8b_int8_convrot`, `upscale_models/4x-UltraSharp`.\n\n**Time** on an RTX 3090: about 50 s per 1024 px tile. 1024 → 4096 is 4 + 16 tiles.\n\n**Tips**\n- More invented detail: creativity *inventive*, denoise 0.6. More faithful: *faithful*, denoise 0.45.\n- Close-ups (rock, skin, fabric): set *scene_width_m*, for example 0.3.\n- Keep euler; SDE samplers paint patterns.\n- For a turbo model, set steps 8 and cfg 1 (in the advanced inputs)."
+        "## Geekatplay Generative Upscaler\n**Geekatplay Studio - Vladimir Chopine** · [geekatplay.com](https://www.geekatplay.com)\n\n1. Load your image in **Original image**.\n2. Set **scale (x times larger)** on *Generative Upscale*: 2, 3, 4, 8... The final size is the original size x scale.\n3. Press Run, then drag the slider on **Before / After** (original stretched to the new size on the left, result on the right).\n\nThe image is restored with SeedVR2 tile by tile, so any size fits in memory. Shapes, faces and colours stay as they are: nothing is redrawn, so nothing can ghost.\n\n**Models** (`models/...`): `diffusion_models/seedvr2_7b_int8_convrot`, `vae/seedvr2_ema_vae_fp16`.\n\n**Time** on an RTX 3090: about 3 s per 1024 px tile; 941x1672 to 4x takes 2 minutes.\n\n**Notes**\n- Up to 4x is restored from real information. Beyond 4x the image is only resized unless you add the detail models: see *GAP-Generative-Upscale-With-Detail*.\n- Before / After needs Nodes 2.0 (menu -> Nodes 2.0)."
       ],
       "widgets_values_named": {
-        "text": "## Geekatplay Generative Upscaler\n**Geekatplay Studio - Vladimir Chopine** · [geekatplay.com](https://www.geekatplay.com)\n\n1. Load your image in **Original image**.\n2. Set **scale (x times larger)** on *Generative Upscale*: 2, 3, 4, 8, 16... The final size is the original size x scale.\n3. Press Run. The node plans passes of at most 2x and runs each one: tile prompts written by the VLM, generative refine with colours locked to the original, then verify & repair.\n\n**Models** (`models/...`): `diffusion_models/z_image_bf16` (Z-Image base, not turbo: best fidelity on 24 GB), `text_encoders/qwen_3_4b`, `vae/ae`, `text_encoders/qwen3vl_8b_int8_convrot`, `upscale_models/4x-UltraSharp`.\n\n**Time** on an RTX 3090: about 50 s per 1024 px tile. 1024 → 4096 is 4 + 16 tiles.\n\n**Tips**\n- More invented detail: creativity *inventive*, denoise 0.6. More faithful: *faithful*, denoise 0.45.\n- Close-ups (rock, skin, fabric): set *scene_width_m*, for example 0.3.\n- Keep euler; SDE samplers paint patterns.\n- For a turbo model, set steps 8 and cfg 1 (in the advanced inputs)."
+        "text": "## Geekatplay Generative Upscaler\n**Geekatplay Studio - Vladimir Chopine** · [geekatplay.com](https://www.geekatplay.com)\n\n1. Load your image in **Original image**.\n2. Set **scale (x times larger)** on *Generative Upscale*: 2, 3, 4, 8... The final size is the original size x scale.\n3. Press Run, then drag the slider on **Before / After** (original stretched to the new size on the left, result on the right).\n\nThe image is restored with SeedVR2 tile by tile, so any size fits in memory. Shapes, faces and colours stay as they are: nothing is redrawn, so nothing can ghost.\n\n**Models** (`models/...`): `diffusion_models/seedvr2_7b_int8_convrot`, `vae/seedvr2_ema_vae_fp16`.\n\n**Time** on an RTX 3090: about 3 s per 1024 px tile; 941x1672 to 4x takes 2 minutes.\n\n**Notes**\n- Up to 4x is restored from real information. Beyond 4x the image is only resized unless you add the detail models: see *GAP-Generative-Upscale-With-Detail*.\n- Before / After needs Nodes 2.0 (menu -> Nodes 2.0)."
       },
       "color": "#432",
       "bgcolor": "#653"
@@ -789,14 +609,6 @@
   "links": [
     [
       1,
-      1,
-      0,
-      5,
-      0,
-      "MODEL"
-    ],
-    [
-      2,
       7,
       0,
       8,
@@ -804,47 +616,23 @@
       "IMAGE"
     ],
     [
-      3,
-      4,
+      2,
+      6,
       0,
       8,
       2,
-      "CLIP"
-    ],
-    [
-      4,
-      5,
-      0,
-      8,
-      3,
       "MODEL"
     ],
     [
-      5,
-      2,
-      0,
-      8,
-      4,
-      "CLIP"
-    ],
-    [
-      6,
       3,
+      12,
       0,
       8,
-      5,
+      3,
       "VAE"
     ],
     [
-      7,
-      6,
-      0,
-      8,
-      22,
-      "UPSCALE_MODEL"
-    ],
-    [
-      8,
+      4,
       8,
       0,
       9,
@@ -852,12 +640,28 @@
       "IMAGE"
     ],
     [
-      9,
+      5,
       8,
-      1,
+      2,
       10,
       0,
       "STRING"
+    ],
+    [
+      6,
+      8,
+      1,
+      11,
+      1,
+      "IMAGE"
+    ],
+    [
+      7,
+      8,
+      0,
+      11,
+      2,
+      "IMAGE"
     ]
   ],
   "groups": [
@@ -868,7 +672,7 @@
         0,
         0,
         380,
-        860
+        320
       ],
       "color": "#3f789e",
       "font_size": 24,
@@ -880,8 +684,8 @@
       "bounding": [
         385,
         0,
-        1420,
-        1200
+        2040,
+        1160
       ],
       "color": "#b06634",
       "font_size": 24,

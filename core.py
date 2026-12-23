@@ -1,5 +1,5 @@
 # Geekatplay Studio - Vladimir Chopine - geekatplay.com
-"""Tile grid, blending, frequency lock and VLM reply parsing. Pure torch, no ComfyUI imports."""
+"""Tile grid, seam masks, frequency lock and VLM reply parsing. Pure torch, no ComfyUI imports."""
 import json
 import math
 import re
@@ -21,23 +21,28 @@ def tile_grid(width, height, tile, overlap):
     return [(x, y, x + tw, y + th) for y in axis_positions(height, th, overlap) for x in axis_positions(width, tw, overlap)]
 
 
-def feather_mask(box, width, height, overlap):
-    """(h, w) raised-cosine weight, 1 inside, ramping to ~0 on edges shared with a neighbour tile."""
+def edge_distance(n, low, high):
+    """Distance in px of each of `n` positions to the ends that border a neighbour tile."""
+    i = torch.arange(n, dtype=torch.float32)
+    d = torch.full((n,), float(n))
+    if low:
+        d = torch.minimum(d, i)
+    if high:
+        d = torch.minimum(d, i.flip(0))
+    return d
+
+
+def seam_masks(done, box, width, height, band):
+    """Masks for rendering a tile next to finished ones. `done` (h, w bool) marks its pixels a neighbour already rendered.
+
+    keep: finished pixels in the outer `band` px. They stay fixed while the tile is sampled, so the model continues
+    its neighbours instead of drawing a second version that has to be cross-faded with theirs.
+    weight: paste weight of the new render; it ramps up across the kept band, where both versions are the same picture.
+    """
     x0, y0, x1, y1 = box
-    wx = torch.ones(x1 - x0)
-    wy = torch.ones(y1 - y0)
-    ramp = min(overlap, x1 - x0, y1 - y0)
-    if ramp > 1:
-        r = 0.5 - 0.5 * torch.cos(torch.linspace(0, math.pi, ramp + 2)[1:-1])
-        if x0 > 0:
-            wx[:ramp] = r
-        if x1 < width:
-            wx[-ramp:] = r.flip(0)
-        if y0 > 0:
-            wy[:ramp] = r
-        if y1 < height:
-            wy[-ramp:] = r.flip(0)
-    return wy[:, None] * wx[None, :]
+    dist = torch.minimum(edge_distance(y1 - y0, y0 > 0, y1 < height)[:, None], edge_distance(x1 - x0, x0 > 0, x1 < width)[None, :])
+    ramp = 0.5 - 0.5 * torch.cos(math.pi * (dist / band).clamp(0, 1))
+    return done & (dist < band), torch.where(done, ramp, torch.ones(()))
 
 
 def gaussian_blur(image, sigma):
@@ -61,20 +66,6 @@ def frequency_lock(generated, base, sigma, strength):
     if strength <= 0 or sigma <= 0:
         return generated
     return (generated + strength * (gaussian_blur(base, sigma) - gaussian_blur(generated, sigma))).clamp(0, 1)
-
-
-def structure_guard(locked, generated, reference, canvas, sigma, strength, low=0.04, high=0.12):
-    """Fall back to `canvas` where `generated` changed the shapes of `reference`.
-
-    The lock alone keeps the edges of anything the model invented but replaces its shading,
-    which shows up as translucent ghost overlays. Where the low frequencies disagree by more
-    than `low` (fully at `high`) the canvas pixels are used instead.
-    """
-    if strength <= 0:
-        return locked
-    change = (gaussian_blur(generated, sigma) - gaussian_blur(reference, sigma)).abs().mean(-1, keepdim=True)
-    fallback = ((gaussian_blur(change, sigma) - low) / (high - low)).clamp(0, 1) * strength
-    return locked + fallback * (canvas - locked)
 
 
 def resize(image, width, height):
@@ -162,6 +153,11 @@ def original_region(original, box, canvas):
 
 
 def pass_sizes(width, height, scale):
-    """Canvas size after each pass: as few passes as keep every step at or below 2x, ending exactly at width x height x scale."""
-    n = max(1, math.ceil(math.log2(scale) - 1e-9))
-    return [(round(width * scale ** (k / n)), round(height * scale ** (k / n))) for k in range(1, n + 1)]
+    """Canvas size after each pass, ending exactly at width x height x scale.
+
+    The first pass goes up to 4x, which the original still carries the information for. Later passes
+    stay at or below 2x: a restorer asked for more than that from its own output starts to guess.
+    """
+    first = min(scale, 4.0)
+    n = math.ceil(math.log2(scale / first) - 1e-9)
+    return [(round(width * first * (scale / first) ** (k / n)), round(height * first * (scale / first) ** (k / n))) for k in range(n)] + [(round(width * scale), round(height * scale))]
