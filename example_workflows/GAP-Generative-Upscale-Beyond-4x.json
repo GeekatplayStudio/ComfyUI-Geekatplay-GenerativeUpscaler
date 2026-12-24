@@ -1,19 +1,19 @@
 {
-  "id": "1a513ba7-e50d-4203-b491-46199327ba84",
+  "id": "0b21f801-6c66-4d2f-93ab-e32921cb8842",
   "revision": 0,
-  "last_node_id": 13,
-  "last_link_id": 12,
+  "last_node_id": 16,
+  "last_link_id": 14,
   "nodes": [
     {
       "id": 1,
       "type": "UNETLoader",
       "pos": [
-        20,
-        340
+        30,
+        421.99997965494794
       ],
       "size": [
-        340,
-        82
+        360,
+        85.99995930989583
       ],
       "flags": {},
       "order": 0,
@@ -47,11 +47,11 @@
           "name": "MODEL",
           "type": "MODEL",
           "links": [
-            1
+            14
           ]
         }
       ],
-      "title": "Detail model (Z-Image)",
+      "title": "Detail model (Z-Image base)",
       "widgets_values": [
         "z_image_bf16.safetensors",
         "default"
@@ -65,12 +65,12 @@
       "id": 2,
       "type": "CLIPLoader",
       "pos": [
-        20,
-        600
+        30,
+        961.9998847113715
       ],
       "size": [
-        340,
-        106
+        360,
+        113.99997287326389
       ],
       "flags": {},
       "order": 1,
@@ -114,11 +114,11 @@
           "name": "CLIP",
           "type": "CLIP",
           "links": [
-            7
+            8
           ]
         }
       ],
-      "title": "Detail model text encoder",
+      "title": "Text encoder (Qwen3 4B)",
       "widgets_values": [
         "qwen_3_4b.safetensors",
         "lumina2",
@@ -134,12 +134,12 @@
       "id": 3,
       "type": "VAELoader",
       "pos": [
-        20,
-        760
+        30,
+        1129.9998575846353
       ],
       "size": [
-        340,
-        58
+        360,
+        61.99991861979167
       ],
       "flags": {},
       "order": 2,
@@ -164,11 +164,11 @@
           "name": "VAE",
           "type": "VAE",
           "links": [
-            8
+            9
           ]
         }
       ],
-      "title": "Detail model VAE",
+      "title": "Detail VAE",
       "widgets_values": [
         "ae.safetensors"
       ],
@@ -180,12 +180,12 @@
       "id": 4,
       "type": "CLIPLoader",
       "pos": [
-        20,
-        870
+        30,
+        1245.999776204427
       ],
       "size": [
-        340,
-        106
+        360,
+        113.99997287326389
       ],
       "flags": {},
       "order": 3,
@@ -233,7 +233,7 @@
           ]
         }
       ],
-      "title": "Vision model (Qwen3-VL)",
+      "title": "Vision model (Qwen3-VL 8B)",
       "widgets_values": [
         "qwen3vl_8b_int8_convrot.safetensors",
         "stable_diffusion",
@@ -249,15 +249,15 @@
       "id": 5,
       "type": "ModelSamplingAuraFlow",
       "pos": [
-        20,
-        470
+        30,
+        705.9999389648438
       ],
       "size": [
-        340,
-        82
+        360,
+        85.99995930989583
       ],
       "flags": {},
-      "order": 8,
+      "order": 10,
       "mode": 0,
       "properties": {
         "Node name for S&R": "ModelSamplingAuraFlow"
@@ -312,12 +312,12 @@
       "id": 6,
       "type": "UNETLoader",
       "pos": [
-        20,
-        60
+        30,
+        90
       ],
       "size": [
-        340,
-        82
+        360,
+        85.99999321831596
       ],
       "flags": {},
       "order": 4,
@@ -369,12 +369,12 @@
       "id": 7,
       "type": "LoadImage",
       "pos": [
-        400,
-        60
+        450,
+        90
       ],
       "size": [
-        340,
-        460
+        380,
+        420
       ],
       "flags": {},
       "order": 5,
@@ -423,15 +423,15 @@
       "id": 8,
       "type": "GGUGenerativeUpscale",
       "pos": [
-        780,
-        60
+        890,
+        90
       ],
       "size": [
-        400,
-        616
+        440,
+        587.9999457465277
       ],
       "flags": {},
-      "order": 9,
+      "order": 11,
       "mode": 0,
       "properties": {
         "Node name for S&R": "GGUGenerativeUpscale"
@@ -463,15 +463,6 @@
           "name": "restore_vae",
           "type": "VAE",
           "link": 4
-        },
-        {
-          "localized_name": "detail",
-          "name": "detail",
-          "type": "FLOAT",
-          "widget": {
-            "name": "detail"
-          },
-          "link": null
         },
         {
           "localized_name": "creativity",
@@ -573,11 +564,11 @@
           "link": null
         },
         {
-          "localized_name": "detail_lock",
-          "name": "detail_lock",
+          "localized_name": "control",
+          "name": "control",
           "type": "FLOAT",
           "widget": {
-            "name": "detail_lock"
+            "name": "control"
           },
           "link": null
         },
@@ -587,15 +578,6 @@
           "type": "FLOAT",
           "widget": {
             "name": "lock_radius"
-          },
-          "link": null
-        },
-        {
-          "localized_name": "structure_lock",
-          "name": "structure_lock",
-          "type": "FLOAT",
-          "widget": {
-            "name": "structure_lock"
           },
           "link": null
         },
@@ -623,18 +605,25 @@
           "link": 6
         },
         {
+          "localized_name": "model_patch",
+          "name": "model_patch",
+          "shape": 7,
+          "type": "MODEL_PATCH",
+          "link": 7
+        },
+        {
           "localized_name": "clip",
           "name": "clip",
           "shape": 7,
           "type": "CLIP",
-          "link": 7
+          "link": 8
         },
         {
           "localized_name": "vae",
           "name": "vae",
           "shape": 7,
           "type": "VAE",
-          "link": 8
+          "link": 9
         }
       ],
       "outputs": [
@@ -643,8 +632,8 @@
           "name": "image",
           "type": "IMAGE",
           "links": [
-            9,
-            12
+            10,
+            13
           ]
         },
         {
@@ -652,7 +641,7 @@
           "name": "before",
           "type": "IMAGE",
           "links": [
-            11
+            12
           ]
         },
         {
@@ -660,64 +649,62 @@
           "name": "report",
           "type": "STRING",
           "links": [
-            10
+            11
           ]
         }
       ],
       "widgets_values": [
-        4,
-        0.3,
+        8,
         "balanced",
         "",
         0,
         2,
-        0,
+        1,
         "fixed",
         1024,
         128,
-        30,
+        20,
         4,
         "euler",
         "simple",
         1,
         1.5,
-        1,
         0.06
       ],
       "widgets_values_named": {
-        "scale": 4,
-        "detail": 0.3,
+        "scale": 8,
         "creativity": "balanced",
         "notes": "",
         "scene_width_m": 0,
         "verify_rounds": 2,
-        "seed": 0,
+        "seed": 1,
         "control_after_generate": "fixed",
         "tile_size": 1024,
         "overlap": 128,
-        "steps": 30,
+        "steps": 20,
         "cfg": 4,
         "sampler_name": "euler",
         "scheduler": "simple",
-        "detail_lock": 1,
+        "control": 1,
         "lock_radius": 1.5,
-        "structure_lock": 1,
         "difference_threshold": 0.06
-      }
+      },
+      "color": "#7a3f1a",
+      "bgcolor": "#4a2a14"
     },
     {
       "id": 9,
       "type": "SaveImage",
       "pos": [
-        1220,
-        60
+        1390,
+        974
       ],
       "size": [
-        520,
-        620
+        420,
+        300
       ],
       "flags": {},
-      "order": 10,
+      "order": 12,
       "mode": 0,
       "properties": {},
       "inputs": [
@@ -725,7 +712,7 @@
           "localized_name": "images",
           "name": "images",
           "type": "IMAGE",
-          "link": 9
+          "link": 10
         },
         {
           "localized_name": "filename_prefix",
@@ -745,6 +732,7 @@
           "links": null
         }
       ],
+      "title": "Save",
       "widgets_values": [
         "GenerativeUpscaler/upscaled"
       ],
@@ -756,15 +744,15 @@
       "id": 10,
       "type": "PreviewAny",
       "pos": [
-        780,
-        900
+        890,
+        731.9999457465277
       ],
       "size": [
-        400,
-        300
+        440,
+        380
       ],
       "flags": {},
-      "order": 12,
+      "order": 14,
       "mode": 0,
       "properties": {
         "Node name for S&R": "PreviewAny"
@@ -774,7 +762,7 @@
           "localized_name": "source",
           "name": "source",
           "type": "*",
-          "link": 10
+          "link": 11
         }
       ],
       "outputs": [
@@ -793,15 +781,15 @@
       "id": 11,
       "type": "ImageCompare",
       "pos": [
-        1780,
-        60
+        1390,
+        90
       ],
       "size": [
-        620,
-        760
+        860,
+        860
       ],
       "flags": {},
-      "order": 11,
+      "order": 13,
       "mode": 0,
       "properties": {
         "Node name for S&R": "ImageCompare"
@@ -821,14 +809,14 @@
           "name": "image_a",
           "shape": 7,
           "type": "IMAGE",
-          "link": 11
+          "link": 12
         },
         {
           "localized_name": "image_b",
           "name": "image_b",
           "shape": 7,
           "type": "IMAGE",
-          "link": 12
+          "link": 13
         }
       ],
       "outputs": [],
@@ -840,12 +828,12 @@
       "id": 12,
       "type": "VAELoader",
       "pos": [
-        20,
-        200
+        30,
+        229.99999321831598
       ],
       "size": [
-        340,
-        58
+        360,
+        61.99998643663194
       ],
       "flags": {},
       "order": 6,
@@ -883,28 +871,137 @@
       }
     },
     {
-      "id": 13,
-      "type": "MarkdownNote",
+      "id": 14,
+      "type": "ModelPatchLoader",
       "pos": [
-        400,
-        560
+        30,
+        845.9998982747395
       ],
       "size": [
         360,
-        640
+        61.99998643663194
       ],
       "flags": {},
       "order": 7,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "ModelPatchLoader"
+      },
+      "inputs": [
+        {
+          "localized_name": "name",
+          "name": "name",
+          "type": "COMBO",
+          "widget": {
+            "name": "name"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "MODEL_PATCH",
+          "name": "MODEL_PATCH",
+          "type": "MODEL_PATCH",
+          "links": [
+            7
+          ]
+        }
+      ],
+      "title": "Tile ControlNet",
+      "widgets_values": [
+        "Z-Image-Fun-Controlnet-Tile-2.1.safetensors"
+      ],
+      "widgets_values_named": {
+        "name": "Z-Image-Fun-Controlnet-Tile-2.1.safetensors"
+      }
+    },
+    {
+      "id": 15,
+      "type": "LoraLoaderModelOnly",
+      "pos": [
+        30,
+        561.9999389648438
+      ],
+      "size": [
+        360,
+        90
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "LoraLoaderModelOnly"
+      },
+      "inputs": [
+        {
+          "localized_name": "model",
+          "name": "model",
+          "type": "MODEL",
+          "link": 14
+        },
+        {
+          "localized_name": "lora_name",
+          "name": "lora_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "lora_name"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "strength_model",
+          "name": "strength_model",
+          "type": "FLOAT",
+          "widget": {
+            "name": "strength_model"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "MODEL",
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            1
+          ]
+        }
+      ],
+      "title": "Photo texture LoRA (optional)",
+      "widgets_values": [
+        "lenovo_zimagebase.safetensors",
+        0.6
+      ],
+      "widgets_values_named": {
+        "lora_name": "lenovo_zimagebase.safetensors",
+        "strength_model": 0.6
+      }
+    },
+    {
+      "id": 16,
+      "type": "MarkdownNote",
+      "pos": [
+        450,
+        534
+      ],
+      "size": [
+        380,
+        700
+      ],
+      "flags": {},
+      "order": 8,
       "mode": 0,
       "properties": {},
       "inputs": [],
       "outputs": [],
       "title": "How to use",
       "widgets_values": [
-        "## Geekatplay Generative Upscaler\n**Geekatplay Studio - Vladimir Chopine** · [geekatplay.com](https://www.geekatplay.com)\n\nSame as *GAP-Generative-Upscale*, plus a generative detail pass after the restoration.\n\n**detail** on *Generative Upscale* sets how much each tile is redrawn by the detail model, each tile with its own prompt written by the vision model. Shapes are locked to the original while they form, tiles continue their finished neighbours, and every tile is checked against the original and repaired if it changed.\n\n- 0 = restoration only (most faithful, the default of the node).\n- 0.2-0.4 = softer, more painterly texture. In our tests on a detailed painting this was less sharp and less faithful than restoration alone, so compare with Before / After before using it for a whole job.\n- Use it for scales above 4x, where restoration has no more real information to work with.\n\n**Models** (`models/...`): `diffusion_models/seedvr2_7b_int8_convrot`, `vae/seedvr2_ema_vae_fp16`, `diffusion_models/z_image_bf16` (Z-Image base), `text_encoders/qwen_3_4b`, `vae/ae`, `text_encoders/qwen3vl_8b_int8_convrot`.\n\n**Time** on an RTX 3090: about 50 s per 1024 px tile for the detail pass."
+        "## Geekatplay Generative Upscaler\n**Geekatplay Studio - Vladimir Chopine** · [geekatplay.com](https://www.geekatplay.com)\n\nFor **8x, 16x and more**.\n\n1. Load your image in **Original image**.\n2. Set **scale (x times larger)** on *Generative Upscale*. 8 turns 256 px into 2048 px.\n3. Run, then drag the slider on **Before / After**.\n\nThe first 4x is restored by SeedVR2. Every further 2x is redrawn tile by tile by Z-Image: the vision model writes a prompt for each tile, the tile ControlNet and a lock hold it to the level above, and each tile is shrunk back and checked against that level.\n\n**Photo texture LoRA**: cloth weave and calmer skin. Bypass it (Ctrl+B) for a more painterly texture.\n\n**Models** (`models/...`)\n- **diffusion_models**: `seedvr2_7b_int8_convrot`, `z_image_bf16`\n- **vae**: `seedvr2_ema_vae_fp16`, `ae`\n- **text_encoders**: `qwen_3_4b`, `qwen3vl_8b_int8_convrot`\n- **model_patches**: `Z-Image-Fun-Controlnet-Tile-2.1`\n- **loras**: `lenovo_zimagebase` ([Lenovo UltraReal, Z-Image base version](https://civitai.com/models/1662740))\n\n**Time** on an RTX 3090: about 20 min for 256 → 2048 px (8x)."
       ],
       "widgets_values_named": {
-        "text": "## Geekatplay Generative Upscaler\n**Geekatplay Studio - Vladimir Chopine** · [geekatplay.com](https://www.geekatplay.com)\n\nSame as *GAP-Generative-Upscale*, plus a generative detail pass after the restoration.\n\n**detail** on *Generative Upscale* sets how much each tile is redrawn by the detail model, each tile with its own prompt written by the vision model. Shapes are locked to the original while they form, tiles continue their finished neighbours, and every tile is checked against the original and repaired if it changed.\n\n- 0 = restoration only (most faithful, the default of the node).\n- 0.2-0.4 = softer, more painterly texture. In our tests on a detailed painting this was less sharp and less faithful than restoration alone, so compare with Before / After before using it for a whole job.\n- Use it for scales above 4x, where restoration has no more real information to work with.\n\n**Models** (`models/...`): `diffusion_models/seedvr2_7b_int8_convrot`, `vae/seedvr2_ema_vae_fp16`, `diffusion_models/z_image_bf16` (Z-Image base), `text_encoders/qwen_3_4b`, `vae/ae`, `text_encoders/qwen3vl_8b_int8_convrot`.\n\n**Time** on an RTX 3090: about 50 s per 1024 px tile for the detail pass."
+        "text": "## Geekatplay Generative Upscaler\n**Geekatplay Studio - Vladimir Chopine** · [geekatplay.com](https://www.geekatplay.com)\n\nFor **8x, 16x and more**.\n\n1. Load your image in **Original image**.\n2. Set **scale (x times larger)** on *Generative Upscale*. 8 turns 256 px into 2048 px.\n3. Run, then drag the slider on **Before / After**.\n\nThe first 4x is restored by SeedVR2. Every further 2x is redrawn tile by tile by Z-Image: the vision model writes a prompt for each tile, the tile ControlNet and a lock hold it to the level above, and each tile is shrunk back and checked against that level.\n\n**Photo texture LoRA**: cloth weave and calmer skin. Bypass it (Ctrl+B) for a more painterly texture.\n\n**Models** (`models/...`)\n- **diffusion_models**: `seedvr2_7b_int8_convrot`, `z_image_bf16`\n- **vae**: `seedvr2_ema_vae_fp16`, `ae`\n- **text_encoders**: `qwen_3_4b`, `qwen3vl_8b_int8_convrot`\n- **model_patches**: `Z-Image-Fun-Controlnet-Tile-2.1`\n- **loras**: `lenovo_zimagebase` ([Lenovo UltraReal, Z-Image base version](https://civitai.com/models/1662740))\n\n**Time** on an RTX 3090: about 20 min for 256 → 2048 px (8x)."
       },
       "color": "#432",
       "bgcolor": "#653"
@@ -913,7 +1010,7 @@
   "links": [
     [
       1,
-      1,
+      15,
       0,
       5,
       0,
@@ -948,7 +1045,7 @@
       4,
       0,
       8,
-      20,
+      18,
       "CLIP"
     ],
     [
@@ -956,27 +1053,35 @@
       5,
       0,
       8,
-      21,
+      19,
       "MODEL"
     ],
     [
       7,
+      14,
+      0,
+      8,
+      20,
+      "MODEL_PATCH"
+    ],
+    [
+      8,
       2,
       0,
       8,
-      22,
+      21,
       "CLIP"
     ],
     [
-      8,
+      9,
       3,
       0,
       8,
-      23,
+      22,
       "VAE"
     ],
     [
-      9,
+      10,
       8,
       0,
       9,
@@ -984,7 +1089,7 @@
       "IMAGE"
     ],
     [
-      10,
+      11,
       8,
       2,
       10,
@@ -992,7 +1097,7 @@
       "STRING"
     ],
     [
-      11,
+      12,
       8,
       1,
       11,
@@ -1000,23 +1105,31 @@
       "IMAGE"
     ],
     [
-      12,
+      13,
       8,
       0,
       11,
       2,
       "IMAGE"
+    ],
+    [
+      14,
+      1,
+      0,
+      15,
+      0,
+      "MODEL"
     ]
   ],
   "groups": [
     {
       "id": 1,
-      "title": "Models",
+      "title": "Restore models · always",
       "bounding": [
-        0,
-        0,
-        380,
-        1040
+        10,
+        10,
+        400,
+        301.99997965494794
       ],
       "color": "#3f789e",
       "font_size": 24,
@@ -1024,14 +1137,53 @@
     },
     {
       "id": 2,
+      "title": "Detail models · past 4x",
+      "bounding": [
+        10,
+        341.99997965494794,
+        400,
+        1037.999769422743
+      ],
+      "color": "#8a5a9e",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 3,
+      "title": "Your image",
+      "bounding": [
+        430,
+        10,
+        420,
+        1369.999749077691
+      ],
+      "color": "#4f8a5a",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 4,
       "title": "Generative Upscale",
       "bounding": [
-        385,
-        0,
-        2040,
-        1260
+        870,
+        10,
+        480,
+        1369.999749077691
       ],
       "color": "#b06634",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 5,
+      "title": "Result",
+      "bounding": [
+        1370,
+        10,
+        900,
+        1369.999749077691
+      ],
+      "color": "#444444",
       "font_size": 24,
       "flags": {}
     }

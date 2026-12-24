@@ -2,63 +2,111 @@
 
 **Geekatplay Studio - Vladimir Chopine** · https://www.geekatplay.com
 
-An upscaler for ComfyUI that makes an image many times larger without changing it.
+An upscaler for ComfyUI that makes an image many times larger and keeps it the same picture.
 Set one number, **scale**, and the image comes out that many times larger and sharp, with the same colours, tone, composition, people and objects.
 A before/after slider shows where detail was added.
 
+![Before and after: 256 px painting upscaled 8x to 2048 px](docs/before_after.jpg)
+
 ## Quick start
 
-1. Open `example_workflows/GAP-Generative-Upscale.json`.
-2. Load your image and set **scale (x times larger)** on the *Generative Upscale* node: 2, 3, 4, 8...
-   Final size = original size × scale, exactly.
+1. Open a workflow from `example_workflows/`:
+   - `GAP-Generative-Upscale.json` for up to 4x: fast and faithful.
+   - `GAP-Generative-Upscale-Beyond-4x.json` for 8x, 16x and more.
+2. Load your image and set **scale (x times larger)** on the *Generative Upscale* node. Final size = original size × scale, exactly.
 3. Run, then drag the slider on **Before / After**: the original stretched to the new size on one side, the result on the other.
    The slider is ComfyUI's *Compare Images* node and needs Nodes 2.0.
+
+### Beyond 4x
+
+![GAP-Generative-Upscale-Beyond-4x workflow after an 8x run](docs/workflow_beyond_4x.png)
+
+### Up to 4x
+
+![GAP-Generative-Upscale workflow](docs/workflow_4x.png)
+
+## Results
+
+256 × 256 crop of a digital painting, 8x to 2048 × 2048 with `GAP-Generative-Upscale-Beyond-4x.json` as shipped. Each pair: the original stretched (left) and the result (right), at 100 %.
+
+![Skin and hair](docs/detail_face.jpg)
+![Silk with a printed pattern](docs/detail_cloth.jpg)
+![Hair against the background](docs/detail_hair.jpg)
 
 ## How it works
 
 ```
-original ─► pass 1, up to 4x: resize, then SeedVR2 restores the canvas tile by tile
-        ─► further passes, up to 2x each: resize
-   every pass, when detail > 0:
-        Analyze + Tile Prompts (VLM) ... a detail prompt per tile, written from the tile, its place
-                                         in the picture and how much of the real world it covers
-        Generative Tile Refine ......... img2img per tile; shapes are locked to the original while they
-                                         form, colour and tone afterwards; each tile continues its
-                                         finished neighbours instead of being cross-faded with them
-        Verify & Repair ................ compares every tile with the original; changed tiles are redrawn
+original ─► level 1, up to 4x: resize, then SeedVR2 restores the canvas tile by tile
+        ─► every further level, up to 2x each: resize, then
+        Analyze + Tile Prompts (VLM) ... a prompt per tile that names the materials in it and how
+                                         their real surface looks this close
+        Generative Tile Refine ......... Z-Image draws each tile from noise. The tile ControlNet makes it
+                                         draw what the level above shows there, and a lock takes colour,
+                                         tone and shapes from that level while the tile forms. Each tile
+                                         continues its finished neighbours instead of being cross-faded
+        Verify & Repair ................ shrinks every tile back and compares it with the level above,
+                                         then the VLM checks it; tiles that no longer agree are redrawn
 ```
 
-SeedVR2 runs only once. A second restoration of already restored pixels stylises them and shows the borders of its attention windows.
+Up to 4x the original still holds the information, and SeedVR2 restores it without redrawing. It runs only once: a second restoration of already restored pixels stylises them and shows the borders of its attention windows.
+
+Past 4x nearly every pixel is new. The picture cannot be true there; it can only be convincing and agree with the level above at every zoom step. That is what each level is held to and checked for.
+
+## Speed
+
+RTX 3090, 256 → 2048 px (8x): 9 tiles on the 2048 px level, about 20 minutes (27 minutes at the previous 30 steps). Up to 4x: about 2 minutes for 941 × 1672 → 3764 × 6688 px.
+
+What changed, at the same quality:
+
+- **20 steps instead of 30.** A full 8x run at 20 steps measured the same as at 30 (sharpness 9.9 vs 9.8, difference 0.018 for both, finest-detail energy 2.6 vs 2.5); 16 steps starts to blur the weave. A third less sampling time.
+- **Prompts are encoded before sampling starts**, so the text encoder is not swapped in and out between tiles.
+- **The structure lock blurs its reference once per tile** instead of at every step.
+
+What was tried and rejected: four larger 1088 px tiles instead of nine 1024 px tiles was about twice as fast but clearly softer on cloth (fabric sharpness 13.6 vs 21.3), so the tile grid stays as it is.
 
 ## What we tested
 
-All on an RTX 3090, on crops of a detailed digital painting, at 4x. Difference is against the original after shrinking back (lower is closer); sharpness is edge energy (higher is sharper).
+Difference is against the original after shrinking back (lower is closer). Sharpness is edge energy (higher is sharper).
+
+**Up to 4x**, crops of a detailed digital painting:
 
 | Method | Difference | Sharpness | Result |
 |---|---|---|---|
-| **SeedVR2 restoration (default)** | 0.018 | 9.1 | Sharp, same face, marks and embroidery; nothing invented |
-| SeedVR2 + Z-Image detail 0.3 | 0.033 | 8.5 | Softer, some repainting |
-| 4x-UltraSharp + Z-Image base img2img | 0.036–0.047 | 11–14 | Sharp but harsh; invents freckles, changes shapes, translucent overlays |
-| 4xNomos8kDAT + any of 7 detail models | 0.034–0.037 | 2–7 | Z-Image base, Qwen-Image 2.1, Flux 3 Klein base, Mage Flow, Ernie Image, Moss base stay soft; Chroma1-HD turns the painting into flat vector art |
+| **SeedVR2 restoration (used)** | 0.018 | 9.1 | Sharp, same face, marks and embroidery; nothing invented |
+| 4x-UltraSharp + Z-Image base img2img | 0.036–0.047 | 11–14 | Harsh; invents freckles, changes shapes, translucent overlays |
+| 4xNomos8kDAT + 7 detail models | 0.034–0.037 | 2–7 | Soft, or flat vector art (Chroma1-HD) |
 
-On the whole 941×1672 painting at 4x: 2 minutes, difference 0.014. The earlier img2img pipeline took 22 minutes, difference 0.032, with ghost overlays.
+**Each level past 4x**, sharpness on face / cloth / hair tiles (plain resize: 2.4 / 1.9 / 1.9):
+
+| Method | Sharpness | Result |
+|---|---|---|
+| **Z-Image base bf16 + Tile ControlNet + lock + material prompts + photo LoRA 0.6 (used)** | 6.1 / 9.7 / 9.2 | Woven cloth, natural skin, fine hair strands |
+| Same without the LoRA | 7.1 / 7.4 / 8.5 | Weaker weave, slight crackle on skin |
+| Z-Image int8 instead of bf16 | 4.6 / 6.5 / 8.5 | Smoother skin, less pore texture |
+| Prompts with style words ("soft, painterly") | 1.5–1.9 | Softer than a plain resize |
+| ControlNet below 1.0 or released early | – | Invents stray hairs |
+| SeedVR2 a second time | – | Stipple patterns, square window borders |
+| SUPIR v0Q | 4.0 / 3.9 / 3.3 | Soft, no weave |
+| PiD decoder | 6.2 / 5.0 / 5.3 | Crackled skin, no weave |
+| 16 steps | 6.0 / 9.2 / 9.1 | Weave starts to blur; 20 is the lowest that matches 30 |
+| Four 1088 px tiles instead of nine 1024 px tiles on 2048 px | – | About twice as fast, clearly softer cloth |
 
 Findings that shaped the design:
 
 - Ghosting came from blending two different pictures: a redrawn tile corrected afterwards, or two neighbouring tiles cross-faded. Averaging several restorations doubles thin lines the same way.
-- The detail models did not add sharpness. Output sharpness followed the canvas, and stronger redraw made tiles softer.
-- Tile prompts cause inventions. A prompt that mentions freckles gets freckles.
+- The model draws as soft as it is allowed to. The prompt has to ask for the real surface of each material, and the negative prompt has to name softness.
+- Tile prompts cause inventions. A prompt that mentions freckles gets freckles, so the VLM lists the materials it sees in the tile first and describes only those.
 
 ## Nodes
 
 | Node | What it does |
 |---|---|
-| **Generative Upscale** | Everything in one node: set `scale`, connect SeedVR2, run. `detail` above 0 adds the generative pass and needs the vision model and a detail model. Outputs the image, the stretched original for the slider, and a report. |
+| **Generative Upscale** | Everything in one node: set `scale`, connect SeedVR2, run. Past 4x it also needs the VLM, Z-Image with its text encoder and VAE, and the tile ControlNet; without them it only resizes there. Outputs the image, the stretched original for the slider, and a report. |
 | **Restore Tiles (SeedVR2)** | SeedVR2 over tiles of an already resized image, so any size fits in memory. |
-| **Analyze Image (VLM)** | Reads the whole picture once. Set `scene_width_m` for close-ups so deeper passes describe the right scale. |
-| **Tile Prompts (VLM)** | Overlapping tile grid. The VLM sees the tile and the whole picture with the tile outlined, and may only name what is visible in the tile. Tiles with faces or text are redrawn more gently. |
-| **Generative Tile Refine** | Redraws each tile with its own prompt, with the structure lock and seam-keeping described above. Works with any MODEL/CLIP/VAE. |
-| **Verify & Repair** | Colour check plus a VLM check ("same objects, faces, text?") for every tile. Failed tiles are redrawn inside a kept border, with a new seed and lower denoise. A repair is kept only if it does not make the tile worse. |
+| **Analyze Image (VLM)** | Reads the whole picture once. Set `scene_width_m` for close-ups so deeper levels describe the right scale. |
+| **Tile Prompts (VLM)** | Overlapping tile grid. The VLM sees the tile and the whole picture with the tile outlined, and may only name what is visible in the tile. |
+| **Generative Tile Refine** | One zoom level: redraws each tile of an enlarged image with its own prompt, held by the tile ControlNet and the lock, continuing finished neighbours. |
+| **Verify & Repair** | Shrinks each tile back to the image it was enlarged from and compares, then a VLM check ("same objects, faces, text?"). Failed tiles are redrawn inside a kept border with a new seed. A repair is kept only if it does not make the tile worse. |
 
 ## Models
 
@@ -68,18 +116,21 @@ All are loaded with ComfyUI core nodes.
 |---|---|---|
 | `seedvr2_7b_int8_convrot.safetensors` | `models/diffusion_models` | always |
 | `seedvr2_ema_vae_fp16.safetensors` | `models/vae` | always |
-| `z_image_bf16.safetensors` (Z-Image base) | `models/diffusion_models` | detail pass |
-| `qwen_3_4b.safetensors` (Load CLIP, type `lumina2`) | `models/text_encoders` | detail pass |
-| `ae.safetensors` | `models/vae` | detail pass |
-| `qwen3vl_8b_int8_convrot.safetensors` (Load CLIP, type `stable_diffusion`) | `models/text_encoders` | detail pass |
+| `z_image_bf16.safetensors` (Z-Image base) | `models/diffusion_models` | past 4x |
+| `Z-Image-Fun-Controlnet-Tile-2.1.safetensors` (Load Model Patch) | `models/model_patches` | past 4x |
+| `qwen_3_4b.safetensors` (Load CLIP, type `lumina2`) | `models/text_encoders` | past 4x |
+| `ae.safetensors` | `models/vae` | past 4x |
+| `qwen3vl_8b_int8_convrot.safetensors` (Load CLIP, type `stable_diffusion`) | `models/text_encoders` | past 4x |
+| `lenovo_zimagebase.safetensors`, [Lenovo UltraReal, Z-Image base version](https://civitai.com/models/1662740) | `models/loras` | past 4x, optional |
+
+The LoRA gives cloth a clearer weave and skin a calmer texture. Bypass it in the workflow for a more painterly look.
 
 ## Limits
 
-- Up to 4x the detail is restored from what the image holds. Beyond 4x there is no more real information: with `detail` at 0 the image is only resized further, and with `detail` above 0 the texture is generated and softer.
+- Past 4x the texture is generated. It agrees with the level above but is not the true detail of the scene.
 - On line-heavy art SeedVR2 can over-draw very thin strands into wiry lines.
-- The detail pass takes about 50 s per 1024 px tile; restoration about 3 s.
-
-`GAP-Generative-Upscale-With-Detail.json` has the detail models wired up.
+- A few very thin straight hairs can appear over dark backgrounds past 4x.
+- Tested mainly on one detailed digital painting.
 
 No extra Python dependencies. Everything runs locally.
 
