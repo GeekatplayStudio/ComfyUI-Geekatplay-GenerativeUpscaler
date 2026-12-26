@@ -1,5 +1,5 @@
 {
-  "id": "6d697554-2923-48cf-ab68-92551d1dfd26",
+  "id": "aa6dfe5c-019d-4bfd-b247-bcc9e88bee67",
   "revision": 0,
   "last_node_id": 13,
   "last_link_id": 7,
@@ -124,7 +124,7 @@
       ],
       "size": [
         440,
-        587.9999457465277
+        631.999986436632
       ],
       "flags": {},
       "order": 4,
@@ -163,9 +163,18 @@
         {
           "localized_name": "creativity",
           "name": "creativity",
-          "type": "COMBO",
+          "type": "FLOAT",
           "widget": {
             "name": "creativity"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "style_strength",
+          "name": "style_strength",
+          "type": "FLOAT",
+          "widget": {
+            "name": "style_strength"
           },
           "link": null
         },
@@ -320,6 +329,13 @@
           "shape": 7,
           "type": "VAE",
           "link": null
+        },
+        {
+          "localized_name": "style_image",
+          "name": "style_image",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
         }
       ],
       "outputs": [
@@ -351,7 +367,8 @@
       ],
       "widgets_values": [
         4,
-        "balanced",
+        0,
+        0,
         "",
         0,
         2,
@@ -369,7 +386,8 @@
       ],
       "widgets_values_named": {
         "scale": 4,
-        "creativity": "balanced",
+        "creativity": 0,
+        "style_strength": 0,
         "notes": "",
         "scene_width_m": 0,
         "verify_rounds": 2,
@@ -441,7 +459,7 @@
       "type": "PreviewAny",
       "pos": [
         890,
-        731.9999457465277
+        775.999986436632
       ],
       "size": [
         440,

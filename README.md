@@ -4,6 +4,7 @@
 
 An upscaler for ComfyUI that makes an image many times larger and keeps it the same picture.
 Set one number, **scale**, and the image comes out that many times larger and sharp, with the same colours, tone, composition, people and objects.
+A **creativity** slider lets it invent richer detail of its own, and an optional **style image** gives the result its look and colours.
 A before/after slider shows where detail was added.
 
 ![Before and after: 256 px painting upscaled 8x to 2048 px](docs/before_after.jpg)
@@ -13,6 +14,7 @@ A before/after slider shows where detail was added.
 1. Open a workflow from `example_workflows/`:
    - `GAP-Generative-Upscale.json` for up to 4x: fast and faithful.
    - `GAP-Generative-Upscale-Beyond-4x.json` for 8x, 16x and more.
+   - `GAP-Generative-Upscale-Creative.json` for a creative upscale, optionally in the style of another image.
 2. Load your image and set **scale (x times larger)** on the *Generative Upscale* node. Final size = original size × scale, exactly.
 3. Run, then drag the slider on **Before / After**: the original stretched to the new size on one side, the result on the other.
    The slider is ComfyUI's *Compare Images* node and needs Nodes 2.0.
@@ -25,6 +27,29 @@ A before/after slider shows where detail was added.
 
 ![GAP-Generative-Upscale workflow](docs/workflow_4x.png)
 
+### Creative
+
+![GAP-Generative-Upscale-Creative workflow after a 2x run with a style image](docs/workflow_creative.png)
+
+Run as shown: 512 → 1024 px (2x), creativity 0.5, style strength 0.5. The workflow ships with style strength 0, which ignores the style image until you raise it.
+
+## Creativity and style
+
+**creativity** (0 to 1, default 0) sets how much the model invents. At 0 every tile is held tightly to the original, as before. Higher values weaken the tile ControlNet, widen the structure lock so it holds only coarser shapes, release it sooner, and ask the VLM for richer texture. The VLM still checks every tile for the same people, faces and objects. Above 0 the first level (up to 4x) is also redrawn by Z-Image after SeedVR2, so creativity needs the detail models even at 2x.
+
+![Creativity 0, 0.5 and 1 on a 2x upscale, crops at 100 %](docs/creativity.jpg)
+
+**style_image** and **style_strength** (0 to 1; 0 ignores the image) give the result the look of another picture:
+
+1. The colours of the original move towards the style image (core *Transfer Color*, `mkl_lab`, at 0.6 × strength).
+2. The VLM describes the style image's medium and finish, and writes one prompt for the original drawn in that style.
+3. Z-Image redraws the whole picture once in that style at about one megapixel, freer the higher the strength (denoise 0.35 to 0.7, ControlNet 1 to 0.6).
+4. The upscale then runs on that picture, every tile prompted in the style from strength 0.5 up.
+
+![The same 2x upscale without a style and with two style images (inset)](docs/style.jpg)
+
+Bypass the photo texture LoRA when the style is a painting or illustration.
+
 ## Results
 
 256 × 256 crop of a digital painting, 8x to 2048 × 2048 with `GAP-Generative-Upscale-Beyond-4x.json` as shipped. Each pair: the original stretched (left) and the result (right), at 100 %.
@@ -36,7 +61,9 @@ A before/after slider shows where detail was added.
 ## How it works
 
 ```
-original ─► level 1, up to 4x: resize, then SeedVR2 restores the canvas tile by tile
+original ─► with a style image: colour transfer, then Z-Image redraws the whole picture in that style
+        ─► level 1, up to 4x: resize, then SeedVR2 restores the canvas tile by tile
+                              (creativity above 0 or a style: Z-Image redraws it as below)
         ─► every further level, up to 2x each: resize, then
         Analyze + Tile Prompts (VLM) ... a prompt per tile that names the materials in it and how
                                          their real surface looks this close
@@ -54,7 +81,7 @@ Past 4x nearly every pixel is new. The picture cannot be true there; it can only
 
 ## Speed
 
-RTX 3090, 256 → 2048 px (8x): 9 tiles on the 2048 px level, about 20 minutes (27 minutes at the previous 30 steps). Up to 4x: about 2 minutes for 941 × 1672 → 3764 × 6688 px.
+RTX 3090, 256 → 2048 px (8x): 9 tiles on the 2048 px level, about 20 minutes (27 minutes at the previous 30 steps). Up to 4x: about 2 minutes for 941 × 1672 → 3764 × 6688 px (45 seconds in the latest run). Creative 512 → 1024 px (2x) with a style image: about 6 minutes, most of it loading SeedVR2, Z-Image and the VLM in turn; creativity above 0 redraws every tile of the first level, so a creative 4x of a 1024 px image (25 tiles at 4096 px) takes far longer than the restore alone. Times were measured with other jobs sharing the GPU.
 
 What changed, at the same quality:
 
@@ -91,6 +118,19 @@ Difference is against the original after shrinking back (lower is closer). Sharp
 | 16 steps | 6.0 / 9.2 / 9.1 | Weave starts to blur; 20 is the lowest that matches 30 |
 | Four 1088 px tiles instead of nine 1024 px tiles on 2048 px | – | About twice as fast, clearly softer cloth |
 
+**Creativity and style**, fisherman photo 512 → 1024 px:
+
+| Setting | Result |
+|---|---|
+| **creativity 1: control 0.7, lock radius 2.5x, released at noise 0.65 (used)** | Same man; richer knit, skin and rock |
+| creativity 1 at control 0.4, lock radius 4x, released at 0.85 | A different man |
+| creativity 0.6 at that looser setting | Open sea turned into a mottled pattern |
+| Style only in the tile prompts, tiles held to the photograph | Engraved hatching on rock and cloth, blotchy red face |
+| **Style redraw of the whole picture first (used)** | A coherent illustration of the same scene |
+| Style redraw at denoise 0.8, control 0.5 | Posterised blotches |
+| Colour transfer `reinhard_lab`, or `mkl_lab` at full strength | Skin takes the dominant colour of the style image |
+| Style description that names what the style image shows | Its cherry blossom particles appeared over the sea |
+
 Findings that shaped the design:
 
 - Ghosting came from blending two different pictures: a redrawn tile corrected afterwards, or two neighbouring tiles cross-faded. Averaging several restorations doubles thin lines the same way.
@@ -101,11 +141,11 @@ Findings that shaped the design:
 
 | Node | What it does |
 |---|---|
-| **Generative Upscale** | Everything in one node: set `scale`, connect SeedVR2, run. Past 4x it also needs the VLM, Z-Image with its text encoder and VAE, and the tile ControlNet; without them it only resizes there. Outputs the image, the stretched original for the slider, and a report. |
+| **Generative Upscale** | Everything in one node: set `scale`, connect SeedVR2, run. Past 4x, and for creativity above 0 or a style image, it also needs the VLM, Z-Image with its text encoder and VAE, and the tile ControlNet; without them it only resizes past 4x. Outputs the image, the stretched original for the slider, and a report. |
 | **Restore Tiles (SeedVR2)** | SeedVR2 over tiles of an already resized image, so any size fits in memory. |
-| **Analyze Image (VLM)** | Reads the whole picture once. Set `scene_width_m` for close-ups so deeper levels describe the right scale. |
+| **Analyze Image (VLM)** | Reads the whole picture once. Set `scene_width_m` for close-ups so deeper levels describe the right scale. An optional style image is described here for the tile prompts. |
 | **Tile Prompts (VLM)** | Overlapping tile grid. The VLM sees the tile and the whole picture with the tile outlined, and may only name what is visible in the tile. |
-| **Generative Tile Refine** | One zoom level: redraws each tile of an enlarged image with its own prompt, held by the tile ControlNet and the lock, continuing finished neighbours. |
+| **Generative Tile Refine** | One zoom level: redraws each tile of an enlarged image with its own prompt, held by the tile ControlNet and the lock, continuing finished neighbours. Has the same creativity slider. |
 | **Verify & Repair** | Shrinks each tile back to the image it was enlarged from and compares, then a VLM check ("same objects, faces, text?"). Failed tiles are redrawn inside a kept border with a new seed. A repair is kept only if it does not make the tile worse. |
 
 ## Models
@@ -130,7 +170,11 @@ The LoRA gives cloth a clearer weave and skin a calmer texture. Bypass it in the
 - Past 4x the texture is generated. It agrees with the level above but is not the true detail of the scene.
 - On line-heavy art SeedVR2 can over-draw very thin strands into wiry lines.
 - A few very thin straight hairs can appear over dark backgrounds past 4x.
-- Tested mainly on one detailed digital painting.
+- With a style image, Verify & Repair checks against the restyled picture, not the original photograph.
+- Styles can lay strong warm shading over skin.
+- Creativity is gentle: at 1 the people and objects stay, so it adds texture rather than new things.
+- Saved workflows from 0.3 store creativity as a word; open the 0.4 example workflows instead.
+- Tested mainly on one detailed digital painting and one photograph.
 
 No extra Python dependencies. Everything runs locally.
 
