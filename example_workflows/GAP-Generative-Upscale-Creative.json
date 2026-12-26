@@ -672,7 +672,7 @@
       "widgets_values": [
         2,
         0.5,
-        0,
+        0.5,
         "",
         0,
         2,
@@ -691,7 +691,7 @@
       "widgets_values_named": {
         "scale": 2,
         "creativity": 0.5,
-        "style_strength": 0,
+        "style_strength": 0.5,
         "notes": "",
         "scene_width_m": 0,
         "verify_rounds": 2,
@@ -1041,7 +1041,7 @@
           "links": null
         }
       ],
-      "title": "Style image (optional)",
+      "title": "Style image (style strength 0 = off)",
       "widgets_values": [
         "example.png",
         "image"
@@ -1070,7 +1070,7 @@
       "outputs": [],
       "title": "How to use",
       "widgets_values": [
-        "## Geekatplay Generative Upscaler\n**Geekatplay Studio - Vladimir Chopine** · [geekatplay.com](https://www.geekatplay.com)\n\n**Creative upscale**: new detail of its own, and optionally the look of a style image.\n\n1. Load your image in **Original image**.\n2. Set **scale (x times larger)** and **creativity** on *Generative Upscale*. 0 stays true to the original; 0.5 invents richer texture, wrinkles and grain; 1 goes furthest while keeping the same people and objects.\n3. For a style: load a picture in **Style image** and raise **style strength**. 0 ignores it; 0.5 takes its colours and a touch of its finish; 1 takes them fully. A style works best with creativity 0.5 or more.\n4. Run, then drag the slider on **Before / After**.\n\nSeedVR2 restores the first 4x, then Z-Image redraws every tile with a prompt the vision model writes for it. Creativity loosens how tightly each tile is held to the original; the vision model still checks every tile for the same people, faces and objects.\n\n**Photo texture LoRA**: bypass it (Ctrl+B) when the style is a painting or illustration.\n\n**Models**: as in *GAP-Generative-Upscale-Beyond-4x*.\n\n**Time** on an RTX 3090: about 6 min for 512 → 1024 px (2x) with a style image."
+        "## Geekatplay Generative Upscaler\n**Geekatplay Studio - Vladimir Chopine** · [geekatplay.com](https://www.geekatplay.com)\n\n**Creative upscale**: new detail of its own, and optionally the look of a style image.\n\n1. Load your image in **Original image**.\n2. Set **scale (x times larger)** and **creativity** on *Generative Upscale*. 0 stays true to the original; 0.5 redraws it with richer texture; 1 goes furthest: people and objects stay in place, faces and small details are drawn anew.\n3. Load a picture in **Style image** and set **style strength**: 0.5 takes its colours and a touch of its finish; 1 takes them fully. Set it to 0 for no style.\n4. Run, then drag the slider on **Before / After**.\n\nThe vision model writes one prompt for the whole picture, Z-Image redraws it once at about one megapixel and the vision model checks that the same people and objects are still there. SeedVR2 then restores it to the final size, so the creative step costs one render at any size up to 4x.\n\n**Photo texture LoRA**: bypass it (Ctrl+B) when the style is a painting or illustration.\n\n**Models**: as in *GAP-Generative-Upscale-Beyond-4x*.\n\n**Time** on an RTX 3090: about 4 to 6 min at any size up to 4x, most of it loading the models."
       ],
       "widgets_values_named": {
         "text": "## Geekatplay Generative Upscaler\n**Geekatplay Studio - Vladimir Chopine** · [geekatplay.com](https://www.geekatplay.com)\n\n**Creative upscale**: new detail of its own, and optionally the look of a style image.\n\n1. Load your image in **Original image**.\n2. Set **scale (x times larger)** and **creativity** on *Generative Upscale*. 0 stays true to the original; 0.5 invents richer texture, wrinkles and grain; 1 goes furthest while keeping the same people and objects.\n3. For a style: load a picture in **Style image** and raise **style strength**. 0 ignores it; 0.5 takes its colours and a touch of its finish; 1 takes them fully. A style works best with creativity 0.5 or more.\n4. Run, then drag the slider on **Before / After**.\n\nSeedVR2 restores the first 4x, then Z-Image redraws every tile with a prompt the vision model writes for it. Creativity loosens how tightly each tile is held to the original; the vision model still checks every tile for the same people, faces and objects.\n\n**Photo texture LoRA**: bypass it (Ctrl+B) when the style is a painting or illustration.\n\n**Models**: as in *GAP-Generative-Upscale-Beyond-4x*.\n\n**Time** on an RTX 3090: about 6 min for 512 → 1024 px (2x) with a style image."
