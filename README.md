@@ -141,7 +141,7 @@ Findings that shaped the design:
 
 | Node | What it does |
 |---|---|
-| **Generative Upscale** | Everything in one node: set `scale`, connect SeedVR2, run. Past 4x, and for creativity above 0 or a style image, it also needs the VLM, Z-Image with its text encoder and VAE, and the tile ControlNet; without them it only resizes past 4x. Outputs the image, the stretched original for the slider, and a report. |
+| **Generative Upscale** | Everything in one node: set `scale`, connect SeedVR2, run. Past 4x, and for creativity above 0 or a style image, it also needs the VLM, Z-Image with its text encoder and VAE, and the tile ControlNet; without them it only resizes past 4x and skips creativity and style, with a line in the report. Outputs the image, the stretched original for the slider, and a report. |
 | **Restore Tiles (SeedVR2)** | SeedVR2 over tiles of an already resized image, so any size fits in memory. |
 | **Analyze Image (VLM)** | Reads the whole picture once. Set `scene_width_m` for close-ups so deeper levels describe the right scale. An optional style image is described here for the tile prompts. |
 | **Tile Prompts (VLM)** | Overlapping tile grid. The VLM sees the tile and the whole picture with the tile outlined, and may only name what is visible in the tile. |

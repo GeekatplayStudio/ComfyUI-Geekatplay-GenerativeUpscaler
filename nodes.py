@@ -582,9 +582,10 @@ class GenerativeUpscale(io.ComfyNode):
             style_image = None
         strength = max(creativity, style_strength if style_image is not None else 0.0)
         redraw_control = 1 - 0.2 * style_strength if style_image is not None else 1.0  # a new medium needs some room
+        if strength > 0 and not all(connected):
+            lines.append("creativity and style skipped: they need vlm, model, model_patch, clip and vae. Use GAP-Generative-Upscale-Creative.json.")
+            strength, style_image = 0.0, None
         if strength > 0:
-            if not all(connected):
-                raise ValueError("creativity above 0 and style_image need vlm, model, model_patch, clip and vae.")
             k = (1024 * 1024 / (w * h)) ** 0.5
             w, h = round(w * k), round(h * k)
         sizes = pass_sizes(w, h, target[0] / w)[:-1] + [target]
