@@ -5,6 +5,7 @@ import torch
 import torch.nn.functional as F
 
 import comfy.model_management
+import comfy.sample
 import comfy.samplers
 import comfy.utils
 from comfy_api.latest import io
@@ -12,7 +13,7 @@ from comfy_extras.nodes_model_patch import ZImageFunControlnet
 from comfy_extras.nodes_post_processing import ColorTransfer
 from comfy_extras.nodes_textgen import _generate_text
 from comfy_extras.nodes_seedvr import SeedVR2Conditioning, SeedVR2PostProcessing, SeedVR2Preprocess
-from nodes import VAEDecode, VAEEncode, common_ksampler
+from nodes import VAEDecode, VAEEncode
 
 from .core import (
     as_bool,
@@ -103,6 +104,16 @@ def lanczos(image, width, height):
     return comfy.utils.common_upscale(image.movedim(-1, 1), width, height, "lanczos", "disabled").movedim(1, -1).float().cpu().clamp(0, 1)
 
 
+def sample(model, seed, steps, cfg, sampler_name, scheduler, positive, negative, latent, denoise=1.0):
+    """KSampler without the live preview. The frontend shows a node's last preview instead of its outputs, so Compare
+    Images fed with both outputs of this node showed that small preview on both sides of the slider."""
+    pbar = comfy.utils.ProgressBar(steps)
+    noise = comfy.sample.prepare_noise(latent["samples"], seed)
+    return comfy.sample.sample(model, noise, steps, cfg, sampler_name, scheduler, positive, negative, latent["samples"], denoise=denoise,
+                               noise_mask=latent.get("noise_mask"), callback=lambda step, x0, x, total: pbar.update_absolute(step + 1, total),
+                               disable_pbar=not comfy.utils.PROGRESS_BAR_ENABLED, seed=seed)
+
+
 def check_canvas(image, tiles):
     w, h = tiles["canvas"]
     if image.shape[2] != w or image.shape[1] != h:
@@ -144,8 +155,8 @@ def render_tile(model, patch, vae, init, reference, render, positive, negative, 
         latent["noise_mask"] = F.pad(1.0 - keep[None, None].float(), pad, mode="replicate")
     (model,) = ZImageFunControlnet().diffsynth_controlnet(model, patch, vae, image=reference, strength=render["control"])
     model = lock_structure(model, vae, reference, render["sigma"])
-    (samples,) = common_ksampler(model, seed, render["steps"], render["cfg"], render["sampler_name"], render["scheduler"], positive, negative, latent)
-    (decoded,) = VAEDecode().decode(vae, samples)
+    samples = sample(model, seed, render["steps"], render["cfg"], render["sampler_name"], render["scheduler"], positive, negative, latent)
+    (decoded,) = VAEDecode().decode(vae, {"samples": samples})
     return frequency_lock(decoded[..., :3].float().cpu(), reference, render["sigma"], 1.0)[:, :h, :w]
 
 
@@ -162,8 +173,8 @@ def restore(model, vae, image, tile_size, overlap, seed):
         crop = canvas[:, y0:y1, x0:x1]
         (latent,) = VAEEncode().encode(vae, SeedVR2Preprocess.execute(crop).result[0])
         positive, negative = SeedVR2Conditioning.execute(model, latent).result
-        (samples,) = common_ksampler(model, seed, 1, 1.0, "euler", "simple", positive, negative, latent)
-        (decoded,) = VAEDecode().decode(vae, samples)
+        samples = sample(model, seed, 1, 1.0, "euler", "simple", positive, negative, latent)
+        (decoded,) = VAEDecode().decode(vae, {"samples": samples})
         out = SeedVR2PostProcessing.execute(decoded, crop, "lab").result[0].float().cpu()
         _, weight = seam_masks(done[y0:y1, x0:x1], box, w, h, max(1, overlap // 2))
         canvas[:, y0:y1, x0:x1] = crop + weight[None, :, :, None] * (out - crop)
@@ -202,9 +213,9 @@ def redraw(model, patch, clip, vae, image, prompt, strength, control, render):
     pixels = F.pad(lanczos(image, w, h).movedim(-1, 1), (0, -w % 16, 0, -h % 16), mode="replicate").movedim(1, -1)
     (latent,) = VAEEncode().encode(vae, pixels)
     (model,) = ZImageFunControlnet().diffsynth_controlnet(model, patch, vae, image=pixels, strength=control)
-    (samples,) = common_ksampler(model, render["seed"], render["steps"], render["cfg"], render["sampler_name"], render["scheduler"],
-                                 encode(clip, prompt), encode(clip, NEGATIVE), latent, denoise=0.35 + 0.35 * strength)
-    (decoded,) = VAEDecode().decode(vae, samples)
+    samples = sample(model, render["seed"], render["steps"], render["cfg"], render["sampler_name"], render["scheduler"],
+                     encode(clip, prompt), encode(clip, NEGATIVE), latent, denoise=0.35 + 0.35 * strength)
+    (decoded,) = VAEDecode().decode(vae, {"samples": samples})
     return decoded[:, :h, :w, :3].float().cpu()
 
 
@@ -398,6 +409,7 @@ class TilePrompts(io.ComfyNode):
     @classmethod
     def define_schema(cls):
         return io.Schema(
+            node_id="GGUTilePrompts",
             display_name="Tile Prompts (VLM) | GAP Generative Upscaler",
             category=CATEGORY,
             description="Splits the canvas into overlapping tiles and has the VLM write a detail prompt for each one, knowing where the tile sits in the picture and how much of the real world it covers.",
