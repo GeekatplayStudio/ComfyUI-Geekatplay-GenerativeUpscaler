@@ -1,5 +1,7 @@
 # Geekatplay Studio - Vladimir Chopine - geekatplay.com
+import base64
 import json
+from io import BytesIO
 
 import torch
 import torch.nn.functional as F
@@ -8,12 +10,15 @@ import comfy.model_management
 import comfy.sample
 import comfy.samplers
 import comfy.utils
+import latent_preview
 from comfy_api.latest import io
 from comfy_extras.nodes_model_patch import ZImageFunControlnet
 from comfy_extras.nodes_post_processing import ColorTransfer
 from comfy_extras.nodes_textgen import _generate_text
 from comfy_extras.nodes_seedvr import SeedVR2Conditioning, SeedVR2PostProcessing, SeedVR2Preprocess
 from nodes import VAEDecode, VAEEncode
+from PIL import Image
+from server import PromptServer
 
 from .core import (
     as_bool,
@@ -38,6 +43,7 @@ Analysis = io.Custom("GGU_ANALYSIS")
 Tiles = io.Custom("GGU_TILES")
 ModelPatch = io.Custom("MODEL_PATCH")
 
+VIEW_SIDE = 1024  # longest side of the live assembly view on the node
 VLM_TOOLTIP = "A vision-language model loaded with Load CLIP, for example qwen3vl_8b (type stable_diffusion)."
 LOCK_RELEASE = 0.35  # below this noise level the structure lock lets go; held to the end it turns fine detail into hatching
 # the model draws as soft as it is allowed to: without these words a level comes out softer than a plain resize
@@ -61,21 +67,17 @@ CREATIVITY_RULES = [
     "Be imaginative: give every material intricate structure of its own, such as a richer weave, deeper grain, weathering or a fine pattern in the surface itself, as a master artist repainting this tile at high resolution would. Plain areas such as open water, sky or a smooth wall stay plain.",
 ]
 STYLED_RULE = "Describe the fine detail that style would show in exactly this content."
-CREATIVITY_TOOLTIP = "0 = stay true to the original. Above 0 the whole picture is first redrawn once at about one megapixel, more freely the higher this is, with richer detail and texture of its own; objects, people and poses stay. Needs the detail models."
-STYLE_TOOLTIP = "Optional image whose style and colours the result takes on: its palette and tonal range are matched and the whole picture is redrawn once in its medium and finish."
-STYLE_STRENGTH_TOOLTIP = "How far the result moves towards the style image; 0 = ignore it. Past 4x every tile is drawn in that style from 0.5 up."
+CREATIVITY_TOOLTIP = "0 = only restore. Above 0 Z-Image draws new fine texture over the restored picture, tile by tile at full size, more of it the higher this is. Shapes, faces and colours stay those of the restore. Needs the detail models."
+STYLE_TOOLTIP = "Optional image whose colours and finish the result takes on: its palette and tonal range are matched and the new texture is drawn in its finish. Shapes stay those of the original."
+STYLE_STRENGTH_TOOLTIP = "How far the colours and finish move towards the style image; 0 = ignore it."
 
 STYLE_PROMPT = """This image is a style reference. Describe its visual style so that another picture can be painted in exactly this style. Describe only how it is drawn. Do not name anything it shows: no objects, people, plants, particles, weather or effects.
 Reply with one JSON object only, with these keys:
 "medium": photograph, oil painting, watercolour, anime illustration, 3D render, ink drawing or similar,
 "style": 10 to 25 words on the brushwork or linework, texture, shading and finish, and nothing else."""
 
-RESTYLE_PROMPT = """Image 1 is a picture. Image 2 is a style reference: {style}.
-Write a prompt for a diffusion model that will redraw image 1 in the style of image 2. Name everything visible in image 1, where it is and its colours, with the same people, poses, expressions and composition, then say how the medium, linework, shading and finish of image 2 render it. Do not add anything that is not in image 1 and do not describe the content of image 2.
-Reply with one JSON object only: {{"prompt": "60 to 100 words"}}"""
-
-CREATIVE_PROMPT = """Write a prompt for a diffusion model that will redraw this picture with richer detail. Start with its medium, then name everything visible, where it is and its colours, with the same people, poses, expressions and composition, and describe what each material is made of and the fine structure of its surface. Do not add anything that is not in the picture. Plain areas such as a backdrop, sky or a smooth wall stay plain.
-Reply with one JSON object only: {{"prompt": "80 to 120 words"}}"""
+DETAIL_PROMPT = """Write a prompt for a diffusion model that will add fine detail to small parts of this picture{style}. Start with its medium, then list the materials and surfaces that are visible and describe the fine structure each one shows up close, such as the weave of cloth, pores of skin, strands of hair, grain of wood, needles and leaves of plants, grain of stone or ripples of water. Do not describe the composition or where things are. Plain areas such as a backdrop, sky or a smooth wall stay plain.
+Reply with one JSON object only: {{"prompt": "50 to 90 words"}}"""
 
 TILE_PROMPT = """Image 1 is the whole picture; the red box marks one tile. Image 2 is that tile, enlarged and still soft.
 The picture: {summary} Lighting: {lighting}. Palette: {palette}.
@@ -88,11 +90,6 @@ VERIFY_PROMPT = """Image 1 is a region of a picture. Image 2 is the same region 
 They are the same if the same objects, people, faces, text, shapes and colours are in the same places. New fine texture and sharper detail are expected and count as the same.
 Reply with one JSON object only: {"same": true or false, "problem": "what changed, empty if same", "fix": "a short description of what this region must show, empty if same"}"""
 
-VERIFY_REDRAW_PROMPT = """Image 1 is a picture. Image 2 is the same picture after a creative redraw that may add new texture and richer detail, and may change the rendering style and colours.
-They are the same if the same objects, people, faces and text are in the same places, with the same poses and expressions. New detail, texture, finish, style and colours count as the same.
-Reply with one JSON object only: {"same": true or false, "problem": "what changed, empty if same", "fix": "a short description of what this region must show, empty if same"}"""
-
-
 def ask_vlm(clip, prompt, images, max_length, seed, node_id):
     tokens = clip.tokenize(prompt, images=images, min_length=1, thinking=False)
     text = _generate_text(clip, tokens, node_id, do_sample=True, max_length=max_length, temperature=0.4,
@@ -104,14 +101,59 @@ def lanczos(image, width, height):
     return comfy.utils.common_upscale(image.movedim(-1, 1), width, height, "lanczos", "disabled").movedim(1, -1).float().cpu().clamp(0, 1)
 
 
-def sample(model, seed, steps, cfg, sampler_name, scheduler, positive, negative, latent, denoise=1.0):
+def sample(model, seed, steps, cfg, sampler_name, scheduler, positive, negative, latent, denoise=1.0, on_step=None):
     """KSampler without the live preview. The frontend shows a node's last preview instead of its outputs, so Compare
     Images fed with both outputs of this node showed that small preview on both sides of the slider."""
     pbar = comfy.utils.ProgressBar(steps)
+
+    def callback(step, x0, x, total):
+        pbar.update_absolute(step + 1, total)
+        if on_step is not None:
+            on_step(step + 1, total, x0)
+
     noise = comfy.sample.prepare_noise(latent["samples"], seed)
     return comfy.sample.sample(model, noise, steps, cfg, sampler_name, scheduler, positive, negative, latent["samples"], denoise=denoise,
-                               noise_mask=latent.get("noise_mask"), callback=lambda step, x0, x, total: pbar.update_absolute(step + 1, total),
-                               disable_pbar=not comfy.utils.PROGRESS_BAR_ENABLED, seed=seed)
+                               noise_mask=latent.get("noise_mask"), callback=callback, disable_pbar=not comfy.utils.PROGRESS_BAR_ENABLED, seed=seed)
+
+
+def jpeg(picture):
+    buffer = BytesIO()
+    picture.save(buffer, "JPEG", quality=80)
+    return base64.b64encode(buffer.getvalue()).decode()
+
+
+class AssemblyView:
+    """Live picture of a tiled pass on the node: the tile grid with its overlaps, and each tile from its first steps to finished.
+
+    It has its own messages because the frontend's Compare Images shows a node's sampling previews in place of its outputs.
+    """
+
+    def __init__(self, node_id):
+        self.node_id = node_id
+        self.scale = 1.0
+
+    def send(self, kind, **data):
+        PromptServer.instance.send_sync("ggu.assembly", {"node": self.node_id, "kind": kind, **data}, PromptServer.instance.client_id)
+
+    def picture(self, image):
+        h, w = image.shape[1:3]
+        small = resize(image[:1, ..., :3].float().cpu(), max(1, round(w * self.scale)), max(1, round(h * self.scale)))
+        return jpeg(Image.fromarray((small[0].numpy() * 255).round().astype("uint8")))
+
+    def stage(self, title, canvas, boxes, overlap, empty):
+        """Start a pass over `canvas`; `empty` starts from a blank workspace, otherwise from a dimmed `canvas`."""
+        h, w = canvas.shape[1:3]
+        self.scale = min(1.0, VIEW_SIDE / max(w, h))
+        self.send("stage", title=title, width=w, height=h, scale=self.scale, boxes=boxes, overlap=overlap, image=None if empty else self.picture(canvas))
+
+    def tile(self, index, image, finished):
+        self.send("done" if finished else "tile", index=index, image=self.picture(image))
+
+    def steps(self, index, model):
+        """Sampling callback that shows the tile's prediction after every step."""
+        f = model.get_model_object("latent_format")
+        previewer = latent_preview.Latent2RGBPreviewer(f.latent_rgb_factors, f.latent_rgb_factors_bias, f.latent_rgb_factors_reshape)
+        return lambda step, total, x0: self.send("step", index=index, step=step, total=total, image=jpeg(previewer.decode_latent_to_preview(x0)))
 
 
 def check_canvas(image, tiles):
@@ -141,8 +183,8 @@ def lock_structure(model, vae, reference, sigma):
     return model
 
 
-def render_tile(model, patch, vae, init, reference, render, positive, negative, seed, keep):
-    """Draw the tile from noise, leaving the `keep` pixels of `init` as they are.
+def render_tile(model, patch, vae, init, reference, render, positive, negative, seed, keep, on_step):
+    """Draw the tile from `init` noised to render["denoise"] (1 = from pure noise), leaving the `keep` pixels as they are.
 
     `reference` is the same region of the enlarged level above. The tile ControlNet makes the model draw that
     content, and the lock takes colour, tone and shapes from it; either one alone repaints or invents.
@@ -155,22 +197,25 @@ def render_tile(model, patch, vae, init, reference, render, positive, negative, 
         latent["noise_mask"] = F.pad(1.0 - keep[None, None].float(), pad, mode="replicate")
     (model,) = ZImageFunControlnet().diffsynth_controlnet(model, patch, vae, image=reference, strength=render["control"])
     model = lock_structure(model, vae, reference, render["sigma"])
-    samples = sample(model, seed, render["steps"], render["cfg"], render["sampler_name"], render["scheduler"], positive, negative, latent)
+    samples = sample(model, seed, max(1, round(render["steps"] * render["denoise"])), render["cfg"], render["sampler_name"], render["scheduler"],
+                     positive, negative, latent, denoise=render["denoise"], on_step=on_step)
     (decoded,) = VAEDecode().decode(vae, {"samples": samples})
     return frequency_lock(decoded[..., :3].float().cpu(), reference, render["sigma"], 1.0)[:, :h, :w]
 
 
-def restore(model, vae, image, tile_size, overlap, seed):
+def restore(model, vae, image, tile_size, overlap, seed, view):
     """Sharpen the resized canvas tile by tile with SeedVR2, which restores what is there without redrawing it."""
     h, w = image.shape[1:3]
     canvas = image[..., :3].float().cpu().clone()
     done = torch.zeros((h, w), dtype=torch.bool)
     boxes = tile_grid(w, h, tile_size, overlap)
+    view.stage("Restore (SeedVR2)", canvas, boxes, overlap, True)
     pbar = comfy.utils.ProgressBar(len(boxes))
-    for box in boxes:
+    for i, box in enumerate(boxes):
         comfy.model_management.throw_exception_if_processing_interrupted()
         x0, y0, x1, y1 = box
         crop = canvas[:, y0:y1, x0:x1]
+        view.tile(i, crop, False)
         (latent,) = VAEEncode().encode(vae, SeedVR2Preprocess.execute(crop).result[0])
         positive, negative = SeedVR2Conditioning.execute(model, latent).result
         samples = sample(model, seed, 1, 1.0, "euler", "simple", positive, negative, latent)
@@ -179,6 +224,7 @@ def restore(model, vae, image, tile_size, overlap, seed):
         _, weight = seam_masks(done[y0:y1, x0:x1], box, w, h, max(1, overlap // 2))
         canvas[:, y0:y1, x0:x1] = crop + weight[None, :, :, None] * (out - crop)
         done[y0:y1, x0:x1] = True
+        view.tile(i, canvas[:, y0:y1, x0:x1], True)
         pbar.update(1)
     return canvas
 
@@ -190,33 +236,11 @@ def describe_style(vlm, style_image, max_length, seed, node_id):
     return ", ".join(p for p in (as_text(data.get("medium")), as_text(data.get("style"))) if p) or reply[:200].strip()
 
 
-def redraw_prompt(vlm, image, style_image, style_ref, seed, node_id):
-    if style_image is None:
-        prompt, images = CREATIVE_PROMPT, [fit(image[:1], 768)]
-    else:
-        prompt, images = RESTYLE_PROMPT.format(style=style_ref), [fit(image[:1], 768), fit(style_image[:1, ..., :3].float().cpu(), 768)]
-    reply = ask_vlm(vlm, prompt, images, 300, seed, node_id)
-    return str(parse_reply(reply).get("prompt") or "").strip() or style_ref or reply.strip()
-
-
-def redraw(model, patch, clip, vae, image, prompt, strength, control, render):
-    """Redraw the whole picture once at about one megapixel, before any upscaling, and return it at that size.
-
-    One pass sees the whole picture, so what it invents is coherent, and it costs one tile where redrawing the
-    enlarged canvas costs one per tile. A tile also sees too little to change the medium: held to a photograph
-    it turns linework into hatching. Freer than denoise 0.7 a style turned into posterised blotches, and with the
-    ControlNet at 0.6 a plain backdrop came out as a camouflage pattern.
-    """
-    h, w = image.shape[1:3]
-    k = (1024 * 1024 / (w * h)) ** 0.5
-    w, h = round(w * k), round(h * k)
-    pixels = F.pad(lanczos(image, w, h).movedim(-1, 1), (0, -w % 16, 0, -h % 16), mode="replicate").movedim(1, -1)
-    (latent,) = VAEEncode().encode(vae, pixels)
-    (model,) = ZImageFunControlnet().diffsynth_controlnet(model, patch, vae, image=pixels, strength=control)
-    samples = sample(model, render["seed"], render["steps"], render["cfg"], render["sampler_name"], render["scheduler"],
-                     encode(clip, prompt), encode(clip, NEGATIVE), latent, denoise=0.35 + 0.35 * strength)
-    (decoded,) = VAEDecode().decode(vae, {"samples": samples})
-    return decoded[:, :h, :w, :3].float().cpu()
+def detail_prompt(vlm, image, style_ref, seed, node_id):
+    style = f", drawn in this finish: {style_ref}" if style_ref else ""
+    reply = ask_vlm(vlm, DETAIL_PROMPT.format(style=style), [fit(image[:1], 768)], 300, seed, node_id)
+    prompt = str(parse_reply(reply).get("prompt") or "").strip() or reply.strip()
+    return f"{prompt} {style_ref}. Sharp, intricate fine detail, high resolution." if style_ref else f"{prompt} Sharp, intricate fine detail, high resolution."
 
 
 def analyze(vlm, image, notes, scene_width_m, style_ref, style_strength, max_length, seed, node_id):
@@ -282,7 +306,7 @@ def encode(clip, text):
     return clip.encode_from_tokens_scheduled(clip.tokenize(text))
 
 
-def refine(model, patch, clip, vae, image, tiles, render):
+def refine(model, patch, clip, vae, image, tiles, render, view, title):
     """Redraw the enlarged `image` tile by tile, each tile held to what `image` shows there."""
     check_canvas(image, tiles)
     w, h = tiles["canvas"]
@@ -292,20 +316,23 @@ def refine(model, patch, clip, vae, image, tiles, render):
     base = image[..., :3].float().cpu()
     canvas = base.clone()
     done = torch.zeros((h, w), dtype=torch.bool)
+    view.stage(title, base, [tile["box"] for tile in tiles["tiles"]], tiles["overlap"], render["denoise"] >= 1)
     pbar = comfy.utils.ProgressBar(len(tiles["tiles"]))
     for i, tile in enumerate(tiles["tiles"]):
         comfy.model_management.throw_exception_if_processing_interrupted()
         x0, y0, x1, y1 = tile["box"]
         keep, weight = seam_masks(done[y0:y1, x0:x1], tile["box"], w, h, max(1, tiles["overlap"] // 2))
         crop = canvas[:, y0:y1, x0:x1]
-        out = render_tile(model, patch, vae, crop, base[:, y0:y1, x0:x1], render, positives[i], negative, render["seed"] + i, keep)
+        view.tile(i, crop, False)
+        out = render_tile(model, patch, vae, crop, base[:, y0:y1, x0:x1], render, positives[i], negative, render["seed"] + i, keep, view.steps(i, model))
         canvas[:, y0:y1, x0:x1] = crop + weight[None, :, :, None] * (out - crop)
         done[y0:y1, x0:x1] = True
+        view.tile(i, canvas[:, y0:y1, x0:x1], True)
         pbar.update(1)
     return canvas, {**tiles, "render": render}
 
 
-def verify_repair(model, patch, clip, vae, source, base, image, tiles, max_rounds, difference_threshold, vlm, max_length, node_id):
+def verify_repair(model, patch, clip, vae, source, base, image, tiles, max_rounds, difference_threshold, vlm, max_length, node_id, view):
     """Shrink every tile of `image` back to `source`, the level it was enlarged from, and redraw the ones that no longer agree with it.
 
     `base` is the canvas the tiles were rendered on; a repaired tile is drawn on it again.
@@ -345,22 +372,25 @@ def verify_repair(model, patch, clip, vae, source, base, image, tiles, max_round
             negative = encode(clip, NEGATIVE)
         positives = {i: encode(clip, f"{fix}. {tiles['tiles'][i]['prompt']}" if fix else tiles["tiles"][i]["prompt"]) for i, (_, fix, _, _) in failed.items()}
         pending = []
+        view.stage(f"Repair, round {round_index + 1}", image, [tiles["tiles"][i]["box"] for i in failed], tiles["overlap"], False)
         pbar = comfy.utils.ProgressBar(len(failed))
-        for i, (_, _, diff, from_vlm) in failed.items():
+        for n, (i, (_, _, diff, from_vlm)) in enumerate(failed.items()):
             comfy.model_management.throw_exception_if_processing_interrupted()
             tile = tiles["tiles"][i]
             x0, y0, x1, y1 = tile["box"]
             crop = image[:, y0:y1, x0:x1]
             reference = base[:, y0:y1, x0:x1]
             keep, weight = seam_masks(torch.ones(crop.shape[1:3], dtype=torch.bool), tile["box"], w, h, max(1, tiles["overlap"] // 2))
-            out = render_tile(model, patch, vae, torch.where(keep[None, :, :, None], crop, reference), reference, render, positives[i], negative,
-                              render["seed"] + 7919 * (round_index + 1) + i, keep)
+            start = torch.where(keep[None, :, :, None], crop, reference)
+            view.tile(n, start, False)
+            out = render_tile(model, patch, vae, start, reference, render, positives[i], negative, render["seed"] + 7919 * (round_index + 1) + i, keep, view.steps(n, model))
             candidate = crop + weight[None, :, :, None] * (out - crop)
             new_diff = low_frequency_difference(candidate[:1], original_region(source[:1], tile["box"], tiles["canvas"]))
             # a difference failure must improve; a VLM failure may not get noticeably worse
             if new_diff < diff or (from_vlm and new_diff <= diff + 0.01):
                 image[:, y0:y1, x0:x1] = candidate
                 pending.append(i)
+                view.tile(n, candidate, True)
             else:
                 lines.append(f"  [{i}] repair kept out: difference {new_diff:.3f} vs {diff:.3f}")
             pbar.update(1)
@@ -471,12 +501,13 @@ class GenerativeTileRefine(io.ComfyNode):
                 io.Image.Output(display_name="image"),
                 Tiles.Output(display_name="tiles", tooltip="The tiles with the settings they were rendered with, for Verify & Repair."),
             ],
+            hidden=[io.Hidden.unique_id],
         )
 
     @classmethod
     def execute(cls, model, model_patch, clip, vae, image, tiles, seed, steps, cfg, sampler_name, scheduler, control, lock_radius) -> io.NodeOutput:
-        render = {"seed": seed, "steps": steps, "cfg": cfg, "sampler_name": sampler_name, "scheduler": scheduler, "control": control, "sigma": lock_radius}
-        return io.NodeOutput(*refine(model, model_patch, clip, vae, image, tiles, render))
+        render = {"seed": seed, "steps": steps, "cfg": cfg, "sampler_name": sampler_name, "scheduler": scheduler, "control": control, "sigma": lock_radius, "denoise": 1.0}
+        return io.NodeOutput(*refine(model, model_patch, clip, vae, image, tiles, render, AssemblyView(cls.hidden.unique_id), "Generative Tile Refine"))
 
 
 class VerifyRepair(io.ComfyNode):
@@ -510,7 +541,7 @@ class VerifyRepair(io.ComfyNode):
     @classmethod
     def execute(cls, model, model_patch, clip, vae, source, image, tiles, max_rounds, difference_threshold, vlm=None, max_length=160) -> io.NodeOutput:
         w, h = tiles["canvas"]
-        return io.NodeOutput(*verify_repair(model, model_patch, clip, vae, source, lanczos(source[..., :3], w, h), image, tiles, max_rounds, difference_threshold, vlm, max_length, cls.hidden.unique_id))
+        return io.NodeOutput(*verify_repair(model, model_patch, clip, vae, source, lanczos(source[..., :3], w, h), image, tiles, max_rounds, difference_threshold, vlm, max_length, cls.hidden.unique_id, AssemblyView(cls.hidden.unique_id)))
 
 
 class RestoreTiles(io.ComfyNode):
@@ -530,11 +561,12 @@ class RestoreTiles(io.ComfyNode):
                 io.Int.Input("seed", default=0, min=0, max=0xffffffffffffffff, control_after_generate=io.ControlAfterGenerate.fixed),
             ],
             outputs=[io.Image.Output(display_name="image")],
+            hidden=[io.Hidden.unique_id],
         )
 
     @classmethod
     def execute(cls, model, vae, image, tile_size, overlap, seed) -> io.NodeOutput:
-        return io.NodeOutput(restore(model, vae, image, tile_size, overlap, seed))
+        return io.NodeOutput(restore(model, vae, image, tile_size, overlap, seed, AssemblyView(cls.hidden.unique_id)))
 
 
 class GenerativeUpscale(io.ComfyNode):
@@ -544,14 +576,14 @@ class GenerativeUpscale(io.ComfyNode):
             node_id="GGUGenerativeUpscale",
             display_name="Generative Upscale | GAP Generative Upscaler",
             category=CATEGORY,
-            description="Makes the image `scale` times larger in one node. The first level, up to 4x, is restored with SeedVR2. Every level after it doubles the size at most and is redrawn tile by tile by Z-Image, each tile with its own prompt, held to the level above and checked against it. With creativity above 0 or a style image, Z-Image first redraws the whole picture once at about one megapixel and the levels start from that.",
+            description="Makes the image `scale` times larger in one node. The first level, up to 4x, is restored with SeedVR2. Every level after it doubles the size at most and is redrawn tile by tile by Z-Image, each tile with its own prompt, held to the level above and checked against it. With creativity above 0 or a style image, Z-Image draws new fine texture over the restored first level, held to its shapes and colours.",
             inputs=[
                 io.Image.Input("image", tooltip="The original image."),
                 io.Float.Input("scale", default=4.0, min=1.0, max=128.0, step=0.5, display_name="scale (x times larger)", tooltip="Final size = original size x scale, for example 4 turns 1024 px into 4096 px. The levels are planned automatically."),
                 io.Model.Input("restore_model", tooltip="SeedVR2 model. It sharpens the first level (up to 4x) and keeps shapes, faces and colours as they are."),
                 io.Vae.Input("restore_vae", tooltip="SeedVR2 VAE."),
                 io.Clip.Input("vlm", optional=True, tooltip=VLM_TOOLTIP + " Writes the prompts and checks the result. vlm, model, model_patch, clip and vae are only needed past 4x, for creativity and for a style image; without them the image is only resized past 4x."),
-                io.Model.Input("model", optional=True, tooltip="Z-Image base. It draws the creative redraw and the new detail of every level past 4x."),
+                io.Model.Input("model", optional=True, tooltip="Z-Image base. It draws the creative detail and the new detail of every level past 4x."),
                 ModelPatch.Input("model_patch", optional=True, tooltip=PATCH_TOOLTIP),
                 io.Clip.Input("clip", optional=True, tooltip="Text encoder of the model."),
                 io.Vae.Input("vae", optional=True, tooltip="VAE of the model."),
@@ -560,7 +592,7 @@ class GenerativeUpscale(io.ComfyNode):
                 slider("style_strength", 0.5, STYLE_STRENGTH_TOOLTIP),
                 io.String.Input("notes", multiline=True, default="", tooltip="Optional facts for the analysis, for example 'macro photo of granite'."),
                 io.Float.Input("scene_width_m", default=0.0, min=0.0, max=1e7, step=0.001, tooltip="Real-world width of the scene in metres. 0 = estimated by the VLM."),
-                io.Int.Input("verify_rounds", default=2, min=0, max=8, tooltip="Repair rounds per level past 4x. 0 only checks and reports there, and skips the check of the creative redraw."),
+                io.Int.Input("verify_rounds", default=2, min=0, max=8, tooltip="Repair rounds per level past 4x. 0 only checks and reports there."),
                 io.Int.Input("seed", default=0, min=0, max=0xffffffffffffffff, control_after_generate=io.ControlAfterGenerate.fixed),
                 io.Int.Input("tile_size", default=1024, min=256, max=4096, step=64, advanced=True),
                 io.Int.Input("overlap", default=128, min=0, max=1024, step=8, advanced=True),
@@ -584,6 +616,7 @@ class GenerativeUpscale(io.ComfyNode):
     def execute(cls, image, scale, restore_model, restore_vae, creativity, style_strength, notes, scene_width_m, verify_rounds, seed, tile_size, overlap, steps, cfg,
                 sampler_name, scheduler, control, lock_radius, difference_threshold, style_image=None, vlm=None, model=None, model_patch=None, clip=None, vae=None) -> io.NodeOutput:
         node_id = cls.hidden.unique_id
+        view = AssemblyView(node_id)
         original = image[..., :3].float().cpu()
         h, w = original.shape[1:3]
         target = (round(w * scale), round(h * scale))
@@ -593,58 +626,51 @@ class GenerativeUpscale(io.ComfyNode):
             lines.append("style image ignored: style_strength is 0")
             style_image = None
         strength = max(creativity, style_strength if style_image is not None else 0.0)
-        redraw_control = 1 - 0.2 * style_strength if style_image is not None else 1.0  # a new medium needs some room
         if strength > 0 and not all(connected):
             lines.append("creativity and style skipped: they need vlm, model, model_patch, clip and vae. Use GAP-Generative-Upscale-Creative.json.")
             strength, style_image = 0.0, None
-        if strength > 0:
-            k = (1024 * 1024 / (w * h)) ** 0.5
-            w, h = round(w * k), round(h * k)
         sizes = pass_sizes(w, h, target[0] / w)[:-1] + [target]
         lines.insert(0, f"{original.shape[2]}x{original.shape[1]} -> {target[0]}x{target[1]} ({scale:g}x) in {len(sizes)} level(s): " + ", ".join(f"{a}x{b}" for a, b in sizes))
         generate = len(sizes) > 1 and any(connected)
         if generate and not all(connected):
             raise ValueError("Levels past 4x need vlm, model, model_patch, clip and vae. Connect all five, or none of them to only resize past 4x.")
         sampling = {"seed": seed, "steps": steps, "cfg": cfg, "sampler_name": sampler_name, "scheduler": scheduler}
-        # one pass per model: everything the VLM writes comes first, then the redraw, then the restore
+        # one pass per model: everything the VLM writes comes first, then the restore, then the detail
         style_ref = ""
         if strength > 0:
             if style_image is not None:
                 style_ref = describe_style(vlm, style_image, 512, seed, node_id)
                 # at full strength skin took the dominant colour of the style image
                 original = ColorTransfer.execute(original, style_image, "mkl_lab", {"source_stats": "per_frame"}, 0.6 * style_strength).result[0][..., :3].float().cpu()
-            prompt = redraw_prompt(vlm, original, style_image, style_ref, seed, node_id)
+            prompt = detail_prompt(vlm, original, style_ref, seed, node_id)
         if generate:
             analysis = analyze(vlm, original, notes, scene_width_m, style_ref, style_strength, 512, seed, node_id)
             lines.append("analysis: " + json.dumps(analysis))
-        if strength > 0:
-            source = original
-            original = redraw(model, model_patch, clip, vae, source, prompt, strength, redraw_control, sampling)
-            lines.append(f"redrawn at {w}x{h}, strength {strength:g}: {prompt}")
-            if verify_rounds > 0:
-                shown = fit(original, 768)
-                data = parse_reply(ask_vlm(vlm, VERIFY_REDRAW_PROMPT, [resize(source[:1], shown.shape[2], shown.shape[1]), shown], 160, seed, node_id))
-                if data and not as_bool(data.get("same", True)):
-                    fix = str(data.get("fix") or "").strip()
-                    lines.append(f"  changed: {data.get('problem') or 'changed'}; redrawn once more at strength {strength / 2:g}")
-                    original = redraw(model, model_patch, clip, vae, source, f"{fix}. {prompt}" if fix else prompt, strength / 2, redraw_control, {**sampling, "seed": seed + 7919})
         current = original
         for k, (pw, ph) in enumerate(sizes):
             source = current
             current = lanczos(source, pw, ph)
             if k == 0:  # a second restore of restored pixels stylises them and shows the borders of its attention windows
-                if strength > 0:  # with the redraw models still loaded, SeedVR2 took two minutes to start
+                if strength > 0:  # with the VLM still loaded, SeedVR2 took two minutes to start
                     comfy.model_management.unload_all_models()
-                current = restore(restore_model, restore_vae, current, tile_size, overlap, seed)
+                # on a sharp original SeedVR2 redraws mid-sized shapes as stripes and hatching; only detail finer than
+                # 0.4 original pixels is taken from it, everything coarser from the plain enlargement
+                current = frequency_lock(restore(restore_model, restore_vae, current, tile_size, overlap, seed, view), current, 0.4 * pw / source.shape[2], 1.0)
                 lines.append(f"--- level 1: {pw}x{ph}, restored")
+                if strength > 0:
+                    boxes = tile_grid(pw, ph, tile_size, overlap)
+                    tiles = {"canvas": (pw, ph), "overlap": overlap, "tiles": [{"box": box, "prompt": prompt} for box in boxes]}
+                    render = {**sampling, "control": control, "sigma": lock_radius * (1 + 2 * strength), "denoise": 0.15 + 0.3 * strength}
+                    current, _ = refine(model, model_patch, clip, vae, current, tiles, render, view, "Creative detail (Z-Image)")
+                    lines.append(f"detail drawn in {len(boxes)} tiles, strength {strength:g} (denoise {render['denoise']:.2f}, lock {render['sigma']:.1f} px): {prompt}")
                 continue
             if not generate:
                 lines.append(f"--- level {k + 1}: {pw}x{ph}, resized only")
                 continue
             tiles, report = plan_tiles(vlm, current, original, analysis, tile_size, overlap, 0.0, 220, seed + 1000 * k, node_id)
-            render = {**sampling, "seed": seed + 1000 * k, "control": control, "sigma": lock_radius * pw / source.shape[2]}
-            refined, tiles = refine(model, model_patch, clip, vae, current, tiles, render)
-            current, verify_report = verify_repair(model, model_patch, clip, vae, source, current, refined, tiles, verify_rounds, difference_threshold, vlm, 160, node_id)
+            render = {**sampling, "seed": seed + 1000 * k, "control": control, "sigma": lock_radius * pw / source.shape[2], "denoise": 1.0}
+            refined, tiles = refine(model, model_patch, clip, vae, current, tiles, render, view, f"Level {k + 1} detail (Z-Image)")
+            current, verify_report = verify_repair(model, model_patch, clip, vae, source, current, refined, tiles, verify_rounds, difference_threshold, vlm, 160, node_id, view)
             lines += [f"--- level {k + 1}: {pw}x{ph}, generated", report, verify_report]
         return io.NodeOutput(current, lanczos(image[..., :3], *target), "\n".join(lines))
 

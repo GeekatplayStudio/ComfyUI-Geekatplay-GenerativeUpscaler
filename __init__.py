@@ -5,6 +5,8 @@ from comfy_api.latest import ComfyExtension, io
 
 from .nodes import NODES
 
+WEB_DIRECTORY = "./web"
+
 
 class GenerativeUpscalerExtension(ComfyExtension):
     @override

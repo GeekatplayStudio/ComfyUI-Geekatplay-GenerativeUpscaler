@@ -13,7 +13,7 @@
       ],
       "size": [
         360,
-        85.99995930989583
+        85.99999321831596
       ],
       "flags": {},
       "order": 0,
@@ -66,11 +66,11 @@
       "type": "CLIPLoader",
       "pos": [
         30,
-        961.9998847113715
+        962.0000542534722
       ],
       "size": [
         360,
-        113.99997287326389
+        114.00004069010416
       ],
       "flags": {},
       "order": 1,
@@ -135,7 +135,7 @@
       "type": "VAELoader",
       "pos": [
         30,
-        1129.9998575846353
+        1130.0000949435764
       ],
       "size": [
         360,
@@ -181,7 +181,7 @@
       "type": "CLIPLoader",
       "pos": [
         30,
-        1245.999776204427
+        1246.0000135633682
       ],
       "size": [
         360,
@@ -250,11 +250,11 @@
       "type": "ModelSamplingAuraFlow",
       "pos": [
         30,
-        705.9999389648438
+        705.9999728732639
       ],
       "size": [
         360,
-        85.99995930989583
+        86.00002712673611
       ],
       "flags": {},
       "order": 11,
@@ -428,7 +428,7 @@
       ],
       "size": [
         440,
-        631.999986436632
+        875.9999593098958
       ],
       "flags": {},
       "order": 12,
@@ -763,7 +763,7 @@
       "type": "PreviewAny",
       "pos": [
         890,
-        775.999986436632
+        1019.9999593098958
       ],
       "size": [
         440,
@@ -893,11 +893,11 @@
       "type": "ModelPatchLoader",
       "pos": [
         30,
-        845.9998982747395
+        846
       ],
       "size": [
         360,
-        61.99998643663194
+        62.000054253472214
       ],
       "flags": {},
       "order": 7,
@@ -939,7 +939,7 @@
       "type": "LoraLoaderModelOnly",
       "pos": [
         30,
-        561.9999389648438
+        561.9999728732639
       ],
       "size": [
         360,
@@ -1070,10 +1070,10 @@
       "outputs": [],
       "title": "How to use",
       "widgets_values": [
-        "## Geekatplay Generative Upscaler\n**Geekatplay Studio - Vladimir Chopine** · [geekatplay.com](https://www.geekatplay.com)\n\n**Creative upscale**: new detail of its own, and optionally the look of a style image.\n\n1. Load your image in **Original image**.\n2. Set **scale (x times larger)** and **creativity** on *Generative Upscale*. 0 stays true to the original; 0.5 redraws it with richer texture; 1 goes furthest: people and objects stay in place, faces and small details are drawn anew.\n3. Load a picture in **Style image** and set **style strength**: 0.5 takes its colours and a touch of its finish; 1 takes them fully. Set it to 0 for no style.\n4. Run, then drag the slider on **Before / After**.\n\nThe vision model writes one prompt for the whole picture, Z-Image redraws it once at about one megapixel and the vision model checks that the same people and objects are still there. SeedVR2 then restores it to the final size, so the creative step costs one render at any size up to 4x.\n\n**Photo texture LoRA**: bypass it (Ctrl+B) when the style is a painting or illustration.\n\n**Models**: as in *GAP-Generative-Upscale-Beyond-4x*.\n\n**Time** on an RTX 3090: about 4 to 6 min at any size up to 4x, most of it loading the models."
+        "## Geekatplay Generative Upscaler\n**Geekatplay Studio - Vladimir Chopine** · [geekatplay.com](https://www.geekatplay.com)\n\n**Creative upscale**: new fine texture of its own, and optionally the colours and finish of a style image. Shapes, faces and text stay those of the original.\n\n1. Load your image in **Original image**.\n2. Set **scale (x times larger)** and **creativity** on *Generative Upscale*. 0 only restores; 0.4 adds natural fine texture; 1 adds the most.\n3. For a style: load a picture in **Style image** and raise **style strength**. 0 ignores it; 0.5 takes its colours and a touch of its finish.\n4. Run, and watch the tiles being assembled in the view on *Generative Upscale*. Then drag the slider on **Before / After**.\n\nSeedVR2 restores the picture first. Z-Image then draws fine texture over every 1024 px tile of it, held to its shapes and colours.\n\n**Photo texture LoRA**: bypass it (Ctrl+B) when the style is a painting or illustration.\n\n**Models**: as in *GAP-Generative-Upscale-Beyond-4x*.\n\n**Time** on an RTX 3090: about 10 min for 2688 → 5376 px (2x, 24 tiles), 3 to 5 min for 1 to 2 megapixel results."
       ],
       "widgets_values_named": {
-        "text": "## Geekatplay Generative Upscaler\n**Geekatplay Studio - Vladimir Chopine** · [geekatplay.com](https://www.geekatplay.com)\n\n**Creative upscale**: new detail of its own, and optionally the look of a style image.\n\n1. Load your image in **Original image**.\n2. Set **scale (x times larger)** and **creativity** on *Generative Upscale*. 0 stays true to the original; 0.5 invents richer texture, wrinkles and grain; 1 goes furthest while keeping the same people and objects.\n3. For a style: load a picture in **Style image** and raise **style strength**. 0 ignores it; 0.5 takes its colours and a touch of its finish; 1 takes them fully. A style works best with creativity 0.5 or more.\n4. Run, then drag the slider on **Before / After**.\n\nSeedVR2 restores the first 4x, then Z-Image redraws every tile with a prompt the vision model writes for it. Creativity loosens how tightly each tile is held to the original; the vision model still checks every tile for the same people, faces and objects.\n\n**Photo texture LoRA**: bypass it (Ctrl+B) when the style is a painting or illustration.\n\n**Models**: as in *GAP-Generative-Upscale-Beyond-4x*.\n\n**Time** on an RTX 3090: about 6 min for 512 → 1024 px (2x) with a style image."
+        "text": "## Geekatplay Generative Upscaler\n**Geekatplay Studio - Vladimir Chopine** · [geekatplay.com](https://www.geekatplay.com)\n\n**Creative upscale**: new fine texture of its own, and optionally the colours and finish of a style image. Shapes, faces and text stay those of the original.\n\n1. Load your image in **Original image**.\n2. Set **scale (x times larger)** and **creativity** on *Generative Upscale*. 0 only restores; 0.4 adds natural fine texture; 1 adds the most.\n3. For a style: load a picture in **Style image** and raise **style strength**. 0 ignores it; 0.5 takes its colours and a touch of its finish.\n4. Run, and watch the tiles being assembled in the view on *Generative Upscale*. Then drag the slider on **Before / After**.\n\nSeedVR2 restores the picture first. Z-Image then draws fine texture over every 1024 px tile of it, held to its shapes and colours.\n\n**Photo texture LoRA**: bypass it (Ctrl+B) when the style is a painting or illustration.\n\n**Models**: as in *GAP-Generative-Upscale-Beyond-4x*.\n\n**Time** on an RTX 3090: about 10 min for 2688 → 5376 px (2x, 24 tiles), 3 to 5 min for 1 to 2 megapixel results."
       },
       "color": "#432",
       "bgcolor": "#653"

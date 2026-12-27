@@ -16,7 +16,8 @@ A before/after slider shows where detail was added.
    - `GAP-Generative-Upscale-Beyond-4x.json` for 8x, 16x and more.
    - `GAP-Generative-Upscale-Creative.json` for a creative upscale, optionally in the style of another image.
 2. Load your image and set **scale (x times larger)** on the *Generative Upscale* node. Final size = original size × scale, exactly.
-3. Run, then drag the slider on **Before / After**: the original stretched to the new size on one side, the result on the other.
+3. Run, and watch the tiles being assembled in the view on *Generative Upscale*: the tile grid with its overlap zones (orange), each tile from its first sampling steps to finished.
+4. Drag the slider on **Before / After**: the original stretched to the new size on one side, the result on the other.
    The slider is ComfyUI's *Compare Images* node and needs Nodes 2.0.
 
 ### Beyond 4x
@@ -31,22 +32,22 @@ A before/after slider shows where detail was added.
 
 ![GAP-Generative-Upscale-Creative workflow after a 2x run with a style image](docs/workflow_creative.png)
 
-Run as shown: 512 → 1024 px (2x), creativity 0.5, style strength 0.5. Set style strength to 0 to use no style image.
+The workflow ships with creativity 0.5 and style strength 0.5. Set style strength to 0 to use no style image.
 
 ## Creativity and style
 
-**creativity** (0 to 1, default 0) sets how much the model invents. At 0 the picture is only restored and enlarged, as before. Above 0 the VLM writes one prompt for the whole picture and Z-Image redraws it once at about one megapixel, more freely the higher the value (denoise 0.35 to 0.7, tile ControlNet at full strength). The VLM then checks that the same people, objects and poses are still there; if not, the picture is redrawn once more at half the strength. The upscale starts from that redrawn picture, so creativity costs one render whatever the final size is. It needs the detail models even at 2x.
+**creativity** (0 to 1, default 0) sets how much new texture the model draws. At 0 the picture is only restored and enlarged. Above 0, after the restore, Z-Image draws over the restored picture tile by tile at its full size, starting from that picture rather than from noise (denoise 0.15 to 0.45, tile ControlNet at full strength). A frequency lock keeps everything coarser than 1.5 to 4.5 px from the restore, so shapes, faces, text and colours stay where they are and only fine texture is new. The VLM writes one prompt for all tiles: the medium and the fine structure of each material. It needs the detail models even at 2x.
 
-![Creativity 0, 0.5 and 1 on a 2x upscale, crops at 100 %](docs/creativity.jpg)
+![Creativity 0, 0.4 and 1 on a 2x upscale of a landscape, crops at 100 %](docs/creativity.jpg)
 
 **style_image** and **style_strength** (0 to 1; 0 ignores the image) give the result the look of another picture:
 
 1. The colours of the original move towards the style image (core *Transfer Color*, `mkl_lab`, at 0.6 × strength).
-2. The VLM describes the style image's medium and finish, and writes one prompt for the original drawn in that style.
-3. Z-Image redraws the whole picture once in that style at about one megapixel, freer the higher the strength (denoise 0.35 to 0.7, ControlNet 1 to 0.8). With creativity set as well, the higher of the two sets the denoise.
-4. The upscale then runs on that picture. Past 4x every tile is prompted in the style from strength 0.5 up.
+2. The VLM describes the style image's medium and finish, and the creative pass draws its texture in that finish. With creativity set as well, the higher of the two sets the amount.
 
-![The same 2x upscale without a style and with two style images (inset)](docs/style.jpg)
+A style changes colours and finish, not shapes: a photograph stays a photograph of the same scene.
+
+![A 2x upscale with a bright chibi figure as the style image: same shapes, its lighter palette](docs/style.jpg)
 
 Bypass the photo texture LoRA when the style is a painting or illustration.
 
@@ -61,9 +62,10 @@ Bypass the photo texture LoRA when the style is a painting or illustration.
 ## How it works
 
 ```
-original ─► creativity above 0 or a style image: the VLM writes a prompt, Z-Image redraws the whole
-            picture once at about one megapixel, and everything below starts from that picture
-        ─► level 1, up to 4x: resize, then SeedVR2 restores the canvas tile by tile
+original ─► level 1, up to 4x: resize, then SeedVR2 restores the canvas tile by tile; only detail finer
+            than 0.4 original pixels is kept from it, everything coarser comes from the plain enlargement
+        ─► creativity above 0 or a style image: Z-Image draws new fine texture over every tile of
+            level 1, held to its shapes and colours
         ─► every further level, up to 2x each: resize, then
         Analyze + Tile Prompts (VLM) ... a prompt per tile that names the materials in it and how
                                          their real surface looks this close
@@ -75,13 +77,13 @@ original ─► creativity above 0 or a style image: the VLM writes a prompt, Z-
                                          then the VLM checks it; tiles that no longer agree are redrawn
 ```
 
-Up to 4x the original still holds the information, and SeedVR2 restores it without redrawing. It runs only once: a second restoration of already restored pixels stylises them and shows the borders of its attention windows.
+Up to 4x the original still holds the information, and SeedVR2 restores it without redrawing. On a sharp, already large original SeedVR2 redraws mid-sized shapes as stripes and hatching (slopes, shorelines), so the result takes only its finest detail. It runs only once: a second restoration of already restored pixels stylises them and shows the borders of its attention windows.
 
 Past 4x nearly every pixel is new. The picture cannot be true there; it can only be convincing and agree with the level above at every zoom step. That is what each level is held to and checked for.
 
 ## Speed
 
-RTX 3090, 256 → 2048 px (8x): 9 tiles on the 2048 px level, about 20 minutes (27 minutes at the previous 30 steps). Up to 4x: about 2 minutes for 941 × 1672 → 3764 × 6688 px (45 seconds in the latest run). Creative or styled runs add one whole-picture render (about 75 seconds of sampling) plus loading Z-Image, its text encoder and the ControlNet: 3.5 to 6 minutes in total for 2048 → 2458 px at creativity 1, where redrawing every tile took 19 minutes in 0.4.0. Most of what remains is model loading, which depends on free RAM and disk speed. Times were measured with other jobs sharing the GPU.
+RTX 3090, 256 → 2048 px (8x): 9 tiles on the 2048 px level, about 20 minutes (27 minutes at the previous 30 steps). Up to 4x: about 2 minutes for 941 × 1672 → 3764 × 6688 px (45 seconds in the latest run). Creativity adds one Z-Image pass per 1024 px tile of the restored picture, about 20 seconds each at creativity 0.4, plus loading Z-Image, its text encoder and the ControlNet: 9.6 minutes in total for 2688 × 1512 → 5376 × 3024 px (24 tiles), 3 to 5 minutes for a 2 megapixel result. Most of what remains is model loading, which depends on free RAM and disk speed. Times were measured with other jobs sharing the GPU.
 
 What changed, at the same quality:
 
@@ -118,16 +120,15 @@ Difference is against the original after shrinking back (lower is closer). Sharp
 | 16 steps | 6.0 / 9.2 / 9.1 | Weave starts to blur; 20 is the lowest that matches 30 |
 | Four 1088 px tiles instead of nine 1024 px tiles on 2048 px | – | About twice as fast, clearly softer cloth |
 
-**Creativity and style**, fisherman photo 512 → 1024 px:
+**Creativity and style**, fisherman photo 512 → 1024 px and a 2688 × 1512 landscape at 2x:
 
 | Setting | Result |
 |---|---|
-| **One redraw of the whole picture at about 1 MP, ControlNet 1.0, denoise 0.35 to 0.7 (used)** | Clean, visibly redrawn, plain backdrop stays plain; one render |
+| **Detail drawn over the restored picture at full size, from that picture, denoise 0.15 to 0.45, lock 1.5 to 4.5 px (used)** | Same trees, shoreline, text and face; new fine texture; cleans up SeedVR2's stripes |
+| One redraw of the whole picture at about 1 MP before the restore (previous version) | A 2688 px landscape was shrunk to 1365 px first: brush-stroke smears, trees and shore lost their shape; a 4x run became a 7.9x chain of 2 h 22 min |
 | The same redraw with the ControlNet at 0.6 | A plain grey backdrop became a camouflage pattern, the face drifted |
-| Redrawing every tile of the enlarged canvas with a weaker ControlNet and a wider lock (0.4.0) | 9 tiles and 3 repairs for 2048 → 2458 px, 19 minutes; plaster texture on a plain backdrop |
-| Style only in the tile prompts, tiles held to the photograph | Engraved hatching on rock and cloth, blotchy red face |
-| **Style redraw of the whole picture first (used)** | A coherent illustration of the same scene |
-| Style redraw at denoise 0.8, control 0.5 | Posterised blotches |
+| Redrawing every tile of the enlarged canvas from noise with a weaker ControlNet and a wider lock (0.4.0) | 9 tiles and 3 repairs for 2048 → 2458 px, 19 minutes; plaster texture on a plain backdrop |
+| SeedVR2 output kept whole on a sharp 2688 px photo | Diagonal stripes on slopes, hatched shorelines, patterned cliffs |
 | Colour transfer `reinhard_lab`, or `mkl_lab` at full strength | Skin takes the dominant colour of the style image |
 | Style description that names what the style image shows | Its cherry blossom particles appeared over the sea |
 
@@ -141,7 +142,7 @@ Findings that shaped the design:
 
 | Node | What it does |
 |---|---|
-| **Generative Upscale** | Everything in one node: set `scale`, connect SeedVR2, run. Past 4x, and for creativity above 0 or a style image, it also needs the VLM, Z-Image with its text encoder and VAE, and the tile ControlNet; without them it only resizes past 4x and skips creativity and style, with a line in the report. Outputs the image, the stretched original for the slider, and a report. |
+| **Generative Upscale** | Everything in one node, with a live view of the tiles being assembled: set `scale`, connect SeedVR2, run. Past 4x, and for creativity above 0 or a style image, it also needs the VLM, Z-Image with its text encoder and VAE, and the tile ControlNet; without them it only resizes past 4x and skips creativity and style, with a line in the report. Outputs the image, the stretched original for the slider, and a report. |
 | **Restore Tiles (SeedVR2)** | SeedVR2 over tiles of an already resized image, so any size fits in memory. |
 | **Analyze Image (VLM)** | Reads the whole picture once. Set `scene_width_m` for close-ups so deeper levels describe the right scale. An optional style image is described here for the tile prompts. |
 | **Tile Prompts (VLM)** | Overlapping tile grid. The VLM sees the tile and the whole picture with the tile outlined, and may only name what is visible in the tile. |
@@ -170,10 +171,9 @@ The LoRA gives cloth a clearer weave and skin a calmer texture. Bypass it in the
 - Past 4x the texture is generated. It agrees with the level above but is not the true detail of the scene.
 - On line-heavy art SeedVR2 can over-draw very thin strands into wiry lines.
 - A few very thin straight hairs can appear over dark backgrounds past 4x.
-- Creativity and style redraw the picture at about one megapixel. A larger original loses its own finest detail there, and SeedVR2 restores the redrawn picture to the final size.
-- Past 4x, Verify & Repair checks each level against the level above, which is the redrawn picture when creativity or a style is used.
+- A style changes colours and finish only; it cannot turn a photograph into an illustration.
+- Creativity costs one Z-Image pass per 1024 px tile of the first level, so it grows with the output size.
 - Styles can lay strong warm shading over skin.
-- At creativity 1 people and objects stay in place, but faces and small details are drawn anew and can differ from the original.
 - Saved workflows from 0.3 store creativity as a word; open the current example workflows instead.
 - Tested mainly on one detailed digital painting and one photograph.
 
