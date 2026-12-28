@@ -9,6 +9,191 @@ A before/after slider shows where detail was added.
 
 ![Before and after: 256 px painting upscaled 8x to 2048 px](docs/before_after.jpg)
 
+## Installation
+
+### What you need
+
+- **ComfyUI, updated to the latest version.** Tested with ComfyUI 0.50. The workflows use core nodes that older versions lack: SeedVR2, *Compare Images*, *Load Model Patch* and *Transfer Color*.
+- **The Nodes 2.0 interface**, for the before/after slider.
+- **An NVIDIA GPU.** Tested on an RTX 3090 with 24 GB. With less memory, ComfyUI moves model parts out of video memory, so runs are slower.
+- **Disk space for the models:**
+
+  | Workflow | Disk space |
+  |---|---|
+  | Up to 4x | 9 GB |
+  | Qwen Image | 33 GB |
+  | Flux.3 Klein | 29 GB |
+  | Beyond 4x or Creative with Z-Image | 46 GB |
+
+- **No extra Python packages.** The pack has no dependencies, so there is no `pip install` step.
+
+### Step 1: Update ComfyUI
+
+Pick the line for your type of install:
+
+- **ComfyUI Desktop:** install the latest release, or accept the update when the app offers it.
+- **Windows portable:** close ComfyUI, then run `update\update_comfyui.bat` in the `ComfyUI_windows_portable` folder.
+- **Manual (git) install:** in the ComfyUI folder, run:
+  ```
+  git pull
+  pip install -r requirements.txt
+  ```
+  Use the same Python environment that runs ComfyUI.
+
+### Step 2: Install the nodes
+
+First find your `custom_nodes` folder:
+
+| Install | `custom_nodes` folder |
+|---|---|
+| Windows portable | `ComfyUI_windows_portable\ComfyUI\custom_nodes` |
+| Manual (git) install | `ComfyUI/custom_nodes` |
+| ComfyUI Desktop | `custom_nodes` inside the folder you chose during setup, usually `Documents\ComfyUI` |
+
+Then install the pack in one of three ways.
+
+**A. With git (recommended, easiest to update)**
+
+Open a terminal in the `custom_nodes` folder and run:
+
+```
+git clone https://github.com/GeekatplayStudio/ComfyUI-Geekatplay-GenerativeUpscaler.git
+```
+
+**B. With ComfyUI-Manager**
+
+1. Open *Manager* and choose *Install via Git URL*.
+2. Paste `https://github.com/GeekatplayStudio/ComfyUI-Geekatplay-GenerativeUpscaler.git`.
+3. Confirm.
+
+**C. As a ZIP file**
+
+1. On the GitHub page choose *Code → Download ZIP*.
+2. Extract it into `custom_nodes`.
+3. Rename the folder from `ComfyUI-Geekatplay-GenerativeUpscaler-main` to `ComfyUI-Geekatplay-GenerativeUpscaler`.
+
+Whichever way you choose, check the layout. The folder must sit directly in `custom_nodes`, with `__init__.py` right inside it, not in a second folder level:
+
+```
+custom_nodes/
+└── ComfyUI-Geekatplay-GenerativeUpscaler/
+    ├── __init__.py
+    ├── nodes.py
+    ├── core.py
+    ├── web/js/assembly.js
+    └── example_workflows/
+```
+
+Restart ComfyUI. Then check that the pack loaded:
+
+- The console must not show `IMPORT FAILED` next to `ComfyUI-Geekatplay-GenerativeUpscaler`.
+- Double-click the canvas and search for *Generative Upscale*. It is under *Geekatplay Studio - Vladimir Chopine → GenerativeUpscaler*, together with *Restore Tiles*, *Analyze Image*, *Tile Prompts*, *Generative Tile Refine* and *Verify & Repair*.
+
+### Step 3: Download the models
+
+Download only the files for the workflows you will use. Save each one into the folder shown, inside ComfyUI's `models` folder, and keep the file name exactly as shown. The workflows look for these names.
+
+**Every workflow** (SeedVR2 restore):
+
+| File | Save to | Size | Download |
+|---|---|---|---|
+| `seedvr2_7b_int8_convrot.safetensors` | `models/diffusion_models` | 8.3 GB | [link](https://huggingface.co/Comfy-Org/SeedVR2/resolve/main/diffusion_models/seedvr2_7b_int8_convrot.safetensors) |
+| `seedvr2_ema_vae_fp16.safetensors` | `models/vae` | 0.5 GB | [link](https://huggingface.co/Comfy-Org/SeedVR2/resolve/main/vae/seedvr2_ema_vae_fp16.safetensors) |
+
+**Beyond 4x and every Creative workflow** (the vision model that writes the prompts):
+
+| File | Save to | Size | Download |
+|---|---|---|---|
+| `qwen3vl_8b_int8_convrot.safetensors` | `models/text_encoders` | 9.4 GB | [link](https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors) |
+
+**Beyond 4x and Creative** (Z-Image detail model):
+
+| File | Save to | Size | Download |
+|---|---|---|---|
+| `z_image_bf16.safetensors` | `models/diffusion_models` | 12.3 GB | [link](https://huggingface.co/Comfy-Org/z_image/resolve/main/split_files/diffusion_models/z_image_bf16.safetensors) |
+| `Z-Image-Fun-Controlnet-Tile-2.1.safetensors` | `models/model_patches` | 6.7 GB | [link](https://huggingface.co/alibaba-pai/Z-Image-Fun-Controlnet-Union-2.1/resolve/main/Z-Image-Fun-Controlnet-Tile-2.1.safetensors) |
+| `qwen_3_4b.safetensors` | `models/text_encoders` | 8.0 GB | [link](https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors) |
+| `ae.safetensors` | `models/vae` | 0.3 GB | [link](https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors) |
+| `lenovo_zimagebase.safetensors`, optional | `models/loras` | 0.1 GB | [Lenovo UltraReal, Z-Image base version](https://civitai.com/models/1662740) |
+
+Civitai gives the LoRA a different name: rename the file to `lenovo_zimagebase.safetensors`. It gives cloth a clearer weave and skin a calmer texture. Without it, bypass the *Photo texture LoRA* node (select it and press Ctrl+B).
+
+**Creative with Qwen Image** (also needs `qwen3vl_8b_int8_convrot.safetensors` from above, which is its text encoder as well):
+
+| File | Save to | Size | Download |
+|---|---|---|---|
+| `qwen_image_2.1_bf16.safetensors` | `models/diffusion_models` | 14.2 GB | [link](https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/diffusion_models/qwen_image_2.1_bf16.safetensors) |
+| `qwen_image_2.1_vae_bf16.safetensors` | `models/vae` | 0.7 GB | [link](https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors) |
+
+**Creative with Flux.3 Klein:**
+
+Before you can download these files, log in to Hugging Face and accept the license on the [model page](https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy).
+
+| File | Save to | Size | Download |
+|---|---|---|---|
+| `flux3-image-klein-base-int8-convrot.safetensors` | `models/diffusion_models` | 5.8 GB | [link](https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy/resolve/main/diffusion_models/flux3-image-klein-base-int8-convrot.safetensors) |
+| `qwen3vl_4b_int8_convrot.safetensors` | `models/text_encoders` | 4.9 GB | [link](https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy/resolve/main/text_encoders/qwen3vl_4b_int8_convrot.safetensors) |
+| `flux2-vae.safetensors` | `models/vae` | 0.3 GB | [link](https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy/resolve/main/vae/flux2-vae.safetensors) |
+
+When you are done, the `models` folder looks like this. This example has the files for the Z-Image workflows:
+
+```
+models/
+├── diffusion_models/  seedvr2_7b_int8_convrot.safetensors, z_image_bf16.safetensors
+├── vae/               seedvr2_ema_vae_fp16.safetensors, ae.safetensors
+├── text_encoders/     qwen3vl_8b_int8_convrot.safetensors, qwen_3_4b.safetensors
+├── model_patches/     Z-Image-Fun-Controlnet-Tile-2.1.safetensors
+└── loras/             lenovo_zimagebase.safetensors
+```
+
+Two more notes:
+
+- **Models in another folder or drive:** add that folder in ComfyUI's `extra_model_paths.yaml`.
+- **Downloads made while ComfyUI is running:** press **R** in the canvas to refresh the model lists.
+
+### Step 4: Open a workflow
+
+1. Turn on Nodes 2.0: open *Settings*, search for *Nodes 2.0* and switch it on.
+2. Open a workflow in one of three ways:
+   - In the *Templates* panel, open this pack's section.
+   - Choose *Workflow → Open* and pick a file in `custom_nodes/ComfyUI-Geekatplay-GenerativeUpscaler/example_workflows/`.
+   - Drag a `.json` file from that folder onto the canvas.
+3. Check the loader nodes. Each must show its file name. If a loader is red, or the run stops with *Value not in list*, that file is missing or in the wrong folder: click the name and pick the file you downloaded.
+4. In **Original image**, click the upload button and pick your picture. The workflows ship pointing to `example.png`, which you do not have.
+5. Set **scale (x times larger)** on *Generative Upscale* and click **Run**.
+
+For the first run, use `GAP-Generative-Upscale.json` at scale 2 on a small image. It needs only the two SeedVR2 files and finishes in about a minute. The first run of each workflow takes longer while its models load from disk.
+
+Results are saved in `ComfyUI/output/GenerativeUpscaler/`.
+
+### Updating
+
+1. Update the pack:
+   - **git:** run `git pull` in `custom_nodes/ComfyUI-Geekatplay-GenerativeUpscaler`.
+   - **ComfyUI-Manager:** choose *Update*.
+   - **ZIP:** delete the folder and extract the new ZIP in its place.
+2. Restart ComfyUI.
+3. Reopen the example workflows to get new controls.
+
+Your saved workflows keep their settings and use the defaults for new controls.
+
+### Uninstalling
+
+Delete the `custom_nodes/ComfyUI-Geekatplay-GenerativeUpscaler` folder and restart ComfyUI. The models are ordinary ComfyUI model files: delete them only if no other workflow uses them.
+
+### Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| Missing node types *GGUGenerativeUpscale* … | The pack did not load. Check the folder layout in step 2, then look for `IMPORT FAILED` in the console. |
+| `IMPORT FAILED` with an `ImportError` from `comfy_extras` or `comfy_api` | ComfyUI is too old: do step 1. |
+| Missing *Compare Images* or *Load Model Patch* nodes | ComfyUI is too old: do step 1. |
+| *Value not in list* on a loader | The file name or folder does not match step 3. |
+| *Creativity and the style image need the detail model…* | `GAP-Generative-Upscale.json` has no detail model. Set creativity to 0, or open a Creative workflow. |
+| Before/After shows two images and no slider | Turn on Nodes 2.0 (step 4). |
+| Out of memory | Close other GPU programs and running jobs. On small cards, start ComfyUI with `--lowvram`. |
+| A run takes long the first time | Models are loading from disk. Later runs reuse them while they stay in memory. |
+
 ## Quick start
 
 1. Open a workflow from `example_workflows/`:
@@ -186,31 +371,7 @@ Findings that shaped the design:
 
 ## Models
 
-All are loaded with ComfyUI core nodes.
-
-| File | Folder | Needed for |
-|---|---|---|
-| `seedvr2_7b_int8_convrot.safetensors` | `models/diffusion_models` | always |
-| `seedvr2_ema_vae_fp16.safetensors` | `models/vae` | always |
-| `z_image_bf16.safetensors` (Z-Image base) | `models/diffusion_models` | past 4x |
-| `Z-Image-Fun-Controlnet-Tile-2.1.safetensors` (Load Model Patch) | `models/model_patches` | past 4x |
-| `qwen_3_4b.safetensors` (Load CLIP, type `lumina2`) | `models/text_encoders` | past 4x |
-| `ae.safetensors` | `models/vae` | past 4x |
-| `qwen3vl_8b_int8_convrot.safetensors` (Load CLIP, type `stable_diffusion`) | `models/text_encoders` | past 4x |
-| `lenovo_zimagebase.safetensors`, [Lenovo UltraReal, Z-Image base version](https://civitai.com/models/1662740) | `models/loras` | past 4x, optional |
-
-The LoRA gives cloth a clearer weave and skin a calmer texture. Bypass it in the workflow for a more painterly look.
-
-For the other creative workflows, in place of the Z-Image files:
-
-| File | Folder | Workflow |
-|---|---|---|
-| `qwen_image_2.1_bf16.safetensors` | `models/diffusion_models` | Qwen Image |
-| `qwen_image_2.1_vae_bf16.safetensors` | `models/vae` | Qwen Image |
-| `qwen3vl_8b_int8_convrot.safetensors` (Load CLIP, type `qwen_image`) | `models/text_encoders` | Qwen Image |
-| `flux3_image_klein_base_int8_convrot.safetensors` | `models/diffusion_models` | Flux.3 Klein |
-| `flux2-vae.safetensors` | `models/vae` | Flux.3 Klein |
-| `qwen3vl_4b_int8_convrot.safetensors` (Load CLIP, type `flux3`) | `models/text_encoders` | Flux.3 Klein |
+All are loaded with ComfyUI core nodes. File names, folders and download links are in [Step 3: Download the models](#step-3-download-the-models).
 
 ## Limits
 
@@ -224,6 +385,6 @@ For the other creative workflows, in place of the Z-Image files:
 - Saved workflows from 0.3 store creativity as a word; open the current example workflows instead.
 - Tested mainly on one detailed digital painting and one photograph.
 
-No extra Python dependencies. Everything runs locally.
+No extra Python dependencies. Everything runs locally: the nodes make no internet requests.
 
 © Geekatplay Studio - Vladimir Chopine. MIT license.
