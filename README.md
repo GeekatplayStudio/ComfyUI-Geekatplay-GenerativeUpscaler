@@ -14,7 +14,8 @@ A before/after slider shows where detail was added.
 1. Open a workflow from `example_workflows/`:
    - `GAP-Generative-Upscale.json` for up to 4x: fast and faithful.
    - `GAP-Generative-Upscale-Beyond-4x.json` for 8x, 16x and more.
-   - `GAP-Generative-Upscale-Creative.json` for a creative upscale, optionally in the style of another image.
+   - `GAP-Generative-Upscale-Creative.json` for a creative upscale with Z-Image, optionally in the style of another image.
+   - `GAP-Generative-Upscale-Creative-Qwen-Image.json` and `GAP-Generative-Upscale-Creative-Flux3-Klein.json`: the same with Qwen Image 2.1 or Flux.3 Klein base as the detail model.
 2. Load your image and set **scale (x times larger)** on the *Generative Upscale* node. Final size = original size × scale, exactly.
 3. Run, and watch the tiles being assembled in the view on *Generative Upscale*: the tile grid with its overlap zones (orange), each tile from its first sampling steps to finished.
 4. Drag the slider on **Before / After**: the original stretched to the new size on one side, the result on the other.
@@ -34,9 +35,27 @@ A before/after slider shows where detail was added.
 
 The workflow ships with creativity 0.5 and style strength 0.5. Set style strength to 0 to use no style image.
 
+Creativity and the style image need a detail model. `GAP-Generative-Upscale.json` has none, so it stops with a message when creativity is above 0.
+
+## Choosing the detail model
+
+The detail model is a regular **MODEL**, **CLIP** and **VAE** from the core loaders, so any image model can draw the detail: swap the three loaders, then set **steps** and **cfg** under *Advanced*. A tile ControlNet is optional: `model_patch` takes the Z-Image tile patch, `control_net` a regular one such as the SDXL tile ControlNet. Without one the frequency lock alone holds the shapes; a wider **lock_radius** gives the model more room for its own detail.
+
+Tested on a 2x landscape at creativity 0.6, RTX 3090:
+
+| Detail model | Workflow settings | Time (6 tiles) | Result |
+|---|---|---|---|
+| Qwen Image 2.1 bf16 | steps 25, cfg 1, lock_radius 6 | 2.7 min | Most natural: rock, needles and grass look photographed |
+| Z-Image base bf16 + tile patch + photo LoRA | steps 20, cfg 4, lock_radius 1.5 | 3.7 min | Crisp; rock gets a slightly painted, swirly grain |
+| Flux.3 Klein base int8 | steps 20, cfg 4, lock_radius 3 | 2 min | Crisp needles; rock a little pebbly |
+| Chroma1-HD fp8 | steps 26, cfg 3.5, beta scheduler, AuraFlow shift 1 | 3 min | Crisp rock cracks, close to the restore |
+| SDXL base + SDXL tile ControlNet | steps 30, cfg 6, dpmpp_2m karras | 3.6 min | Crisp, with a slightly drawn look |
+
+Turbo and other distilled models work as well but give flatter texture.
+
 ## Creativity and style
 
-**creativity** (0 to 1, default 0) sets how much new texture the model draws. At 0 the picture is only restored and enlarged. Above 0, after the restore, Z-Image draws over the restored picture tile by tile at its full size, starting from that picture rather than from noise (denoise 0.15 to 0.45, tile ControlNet at full strength). A frequency lock keeps everything coarser than 1.5 to 4.5 px from the restore, so shapes, faces, text and colours stay where they are and only fine texture is new. The VLM writes one prompt for all tiles: the medium and the fine structure of each material. It needs the detail models even at 2x.
+**creativity** (0 to 1, default 0) sets how much new texture the model draws. At 0 the picture is only restored and enlarged. Above 0, after the restore, the detail model draws over the restored picture tile by tile at its full size, starting from that picture rather than from noise (denoise 0.15 to 0.45). Every tile starts from the restored picture, not from the result of the tiles before it. A frequency lock keeps everything coarser than 1.5 to 4.5 px from the restore, so shapes, faces, text and colours stay where they are and only fine texture is new. The VLM writes one prompt for all tiles: the medium and the fine structure of each material. It needs the detail models even at 2x.
 
 ![Creativity 0, 0.4 and 1 on a 2x upscale of a landscape, crops at 100 %](docs/creativity.jpg)
 
@@ -64,7 +83,7 @@ Bypass the photo texture LoRA when the style is a painting or illustration.
 ```
 original ─► level 1, up to 4x: resize, then SeedVR2 restores the canvas tile by tile; only detail finer
             than 0.4 original pixels is kept from it, everything coarser comes from the plain enlargement
-        ─► creativity above 0 or a style image: Z-Image draws new fine texture over every tile of
+        ─► creativity above 0 or a style image: the detail model draws new fine texture over every tile of
             level 1, held to its shapes and colours
         ─► every further level, up to 2x each: resize, then
         Analyze + Tile Prompts (VLM) ... a prompt per tile that names the materials in it and how
@@ -142,11 +161,11 @@ Findings that shaped the design:
 
 | Node | What it does |
 |---|---|
-| **Generative Upscale** | Everything in one node, with a live view of the tiles being assembled: set `scale`, connect SeedVR2, run. Past 4x, and for creativity above 0 or a style image, it also needs the VLM, Z-Image with its text encoder and VAE, and the tile ControlNet; without them it only resizes past 4x and skips creativity and style, with a line in the report. Outputs the image, the stretched original for the slider, and a report. |
+| **Generative Upscale** | Everything in one node, with a live view of the tiles being assembled: set `scale`, connect SeedVR2, run. Past 4x, and for creativity above 0 or a style image, it also needs the VLM and a detail model with its text encoder and VAE, plus an optional tile ControlNet; without them it only resizes past 4x, and stops with a message when creativity or a style image is set. Outputs the image, the stretched original for the slider, and a report. |
 | **Restore Tiles (SeedVR2)** | SeedVR2 over tiles of an already resized image, so any size fits in memory. |
 | **Analyze Image (VLM)** | Reads the whole picture once. Set `scene_width_m` for close-ups so deeper levels describe the right scale. An optional style image is described here for the tile prompts. |
 | **Tile Prompts (VLM)** | Overlapping tile grid. The VLM sees the tile and the whole picture with the tile outlined, and may only name what is visible in the tile. |
-| **Generative Tile Refine** | One zoom level: redraws each tile of an enlarged image with its own prompt, held by the tile ControlNet and the lock, continuing finished neighbours. |
+| **Generative Tile Refine** | One zoom level: redraws each tile of an enlarged image with its own prompt, held by the lock and an optional tile ControlNet, continuing finished neighbours. |
 | **Verify & Repair** | Shrinks each tile back to the image it was enlarged from and compares, then a VLM check ("same objects, faces, text?"). Failed tiles are redrawn inside a kept border with a new seed. A repair is kept only if it does not make the tile worse. |
 
 ## Models
@@ -166,13 +185,25 @@ All are loaded with ComfyUI core nodes.
 
 The LoRA gives cloth a clearer weave and skin a calmer texture. Bypass it in the workflow for a more painterly look.
 
+For the other creative workflows, in place of the Z-Image files:
+
+| File | Folder | Workflow |
+|---|---|---|
+| `qwen_image_2.1_bf16.safetensors` | `models/diffusion_models` | Qwen Image |
+| `qwen_image_2.1_vae_bf16.safetensors` | `models/vae` | Qwen Image |
+| `qwen3vl_8b_int8_convrot.safetensors` (Load CLIP, type `qwen_image`) | `models/text_encoders` | Qwen Image |
+| `flux3_image_klein_base_int8_convrot.safetensors` | `models/diffusion_models` | Flux.3 Klein |
+| `flux2-vae.safetensors` | `models/vae` | Flux.3 Klein |
+| `qwen3vl_4b_int8_convrot.safetensors` (Load CLIP, type `flux3`) | `models/text_encoders` | Flux.3 Klein |
+
 ## Limits
 
 - Past 4x the texture is generated. It agrees with the level above but is not the true detail of the scene.
 - On line-heavy art SeedVR2 can over-draw very thin strands into wiry lines.
 - A few very thin straight hairs can appear over dark backgrounds past 4x.
 - A style changes colours and finish only; it cannot turn a photograph into an illustration.
-- Creativity costs one Z-Image pass per 1024 px tile of the first level, so it grows with the output size.
+- Creativity costs one detail model pass per 1024 px tile of the first level, so it grows with the output size.
+- Creativity adds texture; it does not redraw the picture. At 1 it is still the same scene with the same shapes.
 - Styles can lay strong warm shading over skin.
 - Saved workflows from 0.3 store creativity as a word; open the current example workflows instead.
 - Tested mainly on one detailed digital painting and one photograph.

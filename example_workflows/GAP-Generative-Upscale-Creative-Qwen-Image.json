@@ -1,0 +1,1086 @@
+{
+  "id": "cd181f7e-ea3b-4cca-bdb7-0000000000a1",
+  "revision": 0,
+  "last_node_id": 17,
+  "last_link_id": 16,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "UNETLoader",
+      "pos": [
+        30,
+        421.99997965494794
+      ],
+      "size": [
+        360,
+        85.99999321831596
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "UNETLoader"
+      },
+      "inputs": [
+        {
+          "localized_name": "unet_name",
+          "name": "unet_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "unet_name"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "weight_dtype",
+          "name": "weight_dtype",
+          "type": "COMBO",
+          "widget": {
+            "name": "weight_dtype"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "MODEL",
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            16
+          ]
+        }
+      ],
+      "title": "Detail model (Qwen Image 2.1)",
+      "widgets_values": [
+        "qwen_image_2.1_bf16.safetensors",
+        "default"
+      ],
+      "widgets_values_named": {
+        "unet_name": "qwen_image_2.1_bf16.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    {
+      "id": 2,
+      "type": "CLIPLoader",
+      "pos": [
+        30,
+        562
+      ],
+      "size": [
+        360,
+        114.00004069010416
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "CLIPLoader"
+      },
+      "inputs": [
+        {
+          "localized_name": "clip_name",
+          "name": "clip_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "clip_name"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "type",
+          "name": "type",
+          "type": "COMBO",
+          "widget": {
+            "name": "type"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "device",
+          "name": "device",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "device"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "CLIP",
+          "name": "CLIP",
+          "type": "CLIP",
+          "links": [
+            8
+          ]
+        }
+      ],
+      "title": "Text encoder (Qwen3-VL 8B)",
+      "widgets_values": [
+        "qwen3vl_8b_int8_convrot.safetensors",
+        "qwen_image",
+        "default"
+      ],
+      "widgets_values_named": {
+        "clip_name": "qwen3vl_8b_int8_convrot.safetensors",
+        "type": "qwen_image",
+        "device": "default"
+      }
+    },
+    {
+      "id": 3,
+      "type": "VAELoader",
+      "pos": [
+        30,
+        730
+      ],
+      "size": [
+        360,
+        61.99991861979167
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "VAELoader"
+      },
+      "inputs": [
+        {
+          "localized_name": "vae_name",
+          "name": "vae_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "vae_name"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "VAE",
+          "name": "VAE",
+          "type": "VAE",
+          "links": [
+            9
+          ]
+        }
+      ],
+      "title": "Detail VAE",
+      "widgets_values": [
+        "qwen_image_2.1_vae_bf16.safetensors"
+      ],
+      "widgets_values_named": {
+        "vae_name": "qwen_image_2.1_vae_bf16.safetensors"
+      }
+    },
+    {
+      "id": 4,
+      "type": "CLIPLoader",
+      "pos": [
+        30,
+        846
+      ],
+      "size": [
+        360,
+        113.99997287326389
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "CLIPLoader"
+      },
+      "inputs": [
+        {
+          "localized_name": "clip_name",
+          "name": "clip_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "clip_name"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "type",
+          "name": "type",
+          "type": "COMBO",
+          "widget": {
+            "name": "type"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "device",
+          "name": "device",
+          "shape": 7,
+          "type": "COMBO",
+          "widget": {
+            "name": "device"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "CLIP",
+          "name": "CLIP",
+          "type": "CLIP",
+          "links": [
+            5
+          ]
+        }
+      ],
+      "title": "Vision model (Qwen3-VL 8B)",
+      "widgets_values": [
+        "qwen3vl_8b_int8_convrot.safetensors",
+        "stable_diffusion",
+        "default"
+      ],
+      "widgets_values_named": {
+        "clip_name": "qwen3vl_8b_int8_convrot.safetensors",
+        "type": "stable_diffusion",
+        "device": "default"
+      }
+    },
+    {
+      "id": 6,
+      "type": "UNETLoader",
+      "pos": [
+        30,
+        90
+      ],
+      "size": [
+        360,
+        85.99999321831596
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "UNETLoader"
+      },
+      "inputs": [
+        {
+          "localized_name": "unet_name",
+          "name": "unet_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "unet_name"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "weight_dtype",
+          "name": "weight_dtype",
+          "type": "COMBO",
+          "widget": {
+            "name": "weight_dtype"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "MODEL",
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            3
+          ]
+        }
+      ],
+      "title": "Restore model (SeedVR2)",
+      "widgets_values": [
+        "seedvr2_7b_int8_convrot.safetensors",
+        "default"
+      ],
+      "widgets_values_named": {
+        "unet_name": "seedvr2_7b_int8_convrot.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    {
+      "id": 7,
+      "type": "LoadImage",
+      "pos": [
+        450,
+        90
+      ],
+      "size": [
+        380,
+        420
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "LoadImage"
+      },
+      "inputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "COMBO",
+          "widget": {
+            "name": "image"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "IMAGE",
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            2
+          ]
+        },
+        {
+          "localized_name": "MASK",
+          "name": "MASK",
+          "type": "MASK",
+          "links": null
+        }
+      ],
+      "title": "Original image",
+      "widgets_values": [
+        "example.png",
+        "image"
+      ],
+      "widgets_values_named": {
+        "image": "example.png",
+        "upload": "image"
+      }
+    },
+    {
+      "id": 8,
+      "type": "GGUGenerativeUpscale",
+      "pos": [
+        890,
+        90
+      ],
+      "size": [
+        440,
+        875.9999593098958
+      ],
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "GGUGenerativeUpscale"
+      },
+      "inputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "link": 2
+        },
+        {
+          "localized_name": "scale (x times larger)",
+          "name": "scale",
+          "type": "FLOAT",
+          "widget": {
+            "name": "scale"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "restore_model",
+          "name": "restore_model",
+          "type": "MODEL",
+          "link": 3
+        },
+        {
+          "localized_name": "restore_vae",
+          "name": "restore_vae",
+          "type": "VAE",
+          "link": 4
+        },
+        {
+          "localized_name": "creativity",
+          "name": "creativity",
+          "type": "FLOAT",
+          "widget": {
+            "name": "creativity"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "style_strength",
+          "name": "style_strength",
+          "type": "FLOAT",
+          "widget": {
+            "name": "style_strength"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "notes",
+          "name": "notes",
+          "type": "STRING",
+          "widget": {
+            "name": "notes"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "scene_width_m",
+          "name": "scene_width_m",
+          "type": "FLOAT",
+          "widget": {
+            "name": "scene_width_m"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "verify_rounds",
+          "name": "verify_rounds",
+          "type": "INT",
+          "widget": {
+            "name": "verify_rounds"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "seed",
+          "name": "seed",
+          "type": "INT",
+          "widget": {
+            "name": "seed"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "tile_size",
+          "name": "tile_size",
+          "type": "INT",
+          "widget": {
+            "name": "tile_size"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "overlap",
+          "name": "overlap",
+          "type": "INT",
+          "widget": {
+            "name": "overlap"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "steps",
+          "name": "steps",
+          "type": "INT",
+          "widget": {
+            "name": "steps"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "cfg",
+          "name": "cfg",
+          "type": "FLOAT",
+          "widget": {
+            "name": "cfg"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "sampler_name",
+          "name": "sampler_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "sampler_name"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "scheduler",
+          "name": "scheduler",
+          "type": "COMBO",
+          "widget": {
+            "name": "scheduler"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "control",
+          "name": "control",
+          "type": "FLOAT",
+          "widget": {
+            "name": "control"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "lock_radius",
+          "name": "lock_radius",
+          "type": "FLOAT",
+          "widget": {
+            "name": "lock_radius"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "difference_threshold",
+          "name": "difference_threshold",
+          "type": "FLOAT",
+          "widget": {
+            "name": "difference_threshold"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "vlm",
+          "name": "vlm",
+          "shape": 7,
+          "type": "CLIP",
+          "link": 5
+        },
+        {
+          "localized_name": "model",
+          "name": "model",
+          "shape": 7,
+          "type": "MODEL",
+          "link": 16
+        },
+        {
+          "localized_name": "model_patch",
+          "name": "model_patch",
+          "shape": 7,
+          "type": "MODEL_PATCH",
+          "link": null
+        },
+        {
+          "localized_name": "clip",
+          "name": "clip",
+          "shape": 7,
+          "type": "CLIP",
+          "link": 8
+        },
+        {
+          "localized_name": "vae",
+          "name": "vae",
+          "shape": 7,
+          "type": "VAE",
+          "link": 9
+        },
+        {
+          "localized_name": "style_image",
+          "name": "style_image",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 10
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            11,
+            14
+          ]
+        },
+        {
+          "localized_name": "before",
+          "name": "before",
+          "type": "IMAGE",
+          "links": [
+            13
+          ]
+        },
+        {
+          "localized_name": "report",
+          "name": "report",
+          "type": "STRING",
+          "links": [
+            12
+          ]
+        }
+      ],
+      "widgets_values": [
+        2,
+        0.5,
+        0.5,
+        "",
+        0,
+        2,
+        1,
+        "fixed",
+        1024,
+        128,
+        25,
+        1.0,
+        "euler",
+        "simple",
+        1,
+        6.0,
+        0.06
+      ],
+      "widgets_values_named": {
+        "scale": 2,
+        "creativity": 0.5,
+        "style_strength": 0.5,
+        "notes": "",
+        "scene_width_m": 0,
+        "verify_rounds": 2,
+        "seed": 1,
+        "control_after_generate": "fixed",
+        "tile_size": 1024,
+        "overlap": 128,
+        "steps": 25,
+        "cfg": 1.0,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "control": 1,
+        "lock_radius": 6.0,
+        "difference_threshold": 0.06
+      },
+      "color": "#7a3f1a",
+      "bgcolor": "#4a2a14"
+    },
+    {
+      "id": 9,
+      "type": "SaveImage",
+      "pos": [
+        1390,
+        974
+      ],
+      "size": [
+        420,
+        300
+      ],
+      "flags": {},
+      "order": 13,
+      "mode": 0,
+      "properties": {},
+      "inputs": [
+        {
+          "localized_name": "images",
+          "name": "images",
+          "type": "IMAGE",
+          "link": 11
+        },
+        {
+          "localized_name": "filename_prefix",
+          "name": "filename_prefix",
+          "type": "STRING",
+          "widget": {
+            "name": "filename_prefix"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "images",
+          "name": "images",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
+      "title": "Save",
+      "widgets_values": [
+        "GenerativeUpscaler/upscaled"
+      ],
+      "widgets_values_named": {
+        "filename_prefix": "GenerativeUpscaler/upscaled"
+      }
+    },
+    {
+      "id": 10,
+      "type": "PreviewAny",
+      "pos": [
+        890,
+        1019.9999593098958
+      ],
+      "size": [
+        440,
+        380
+      ],
+      "flags": {},
+      "order": 15,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "inputs": [
+        {
+          "localized_name": "source",
+          "name": "source",
+          "type": "*",
+          "link": 12
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "STRING",
+          "name": "STRING",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "title": "Report",
+      "widgets_values": [],
+      "widgets_values_named": {}
+    },
+    {
+      "id": 11,
+      "type": "ImageCompare",
+      "pos": [
+        1390,
+        90
+      ],
+      "size": [
+        860,
+        860
+      ],
+      "flags": {},
+      "order": 14,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "ImageCompare"
+      },
+      "inputs": [
+        {
+          "localized_name": "compare_view",
+          "name": "compare_view",
+          "type": "IMAGECOMPARE",
+          "widget": {
+            "name": "compare_view"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "image_a",
+          "name": "image_a",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 13
+        },
+        {
+          "localized_name": "image_b",
+          "name": "image_b",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": 14
+        }
+      ],
+      "outputs": [],
+      "title": "Before / After",
+      "widgets_values": [],
+      "widgets_values_named": {}
+    },
+    {
+      "id": 12,
+      "type": "VAELoader",
+      "pos": [
+        30,
+        229.99999321831598
+      ],
+      "size": [
+        360,
+        61.99998643663194
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "VAELoader"
+      },
+      "inputs": [
+        {
+          "localized_name": "vae_name",
+          "name": "vae_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "vae_name"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "VAE",
+          "name": "VAE",
+          "type": "VAE",
+          "links": [
+            4
+          ]
+        }
+      ],
+      "title": "Restore VAE (SeedVR2)",
+      "widgets_values": [
+        "seedvr2_ema_vae_fp16.safetensors"
+      ],
+      "widgets_values_named": {
+        "vae_name": "seedvr2_ema_vae_fp16.safetensors"
+      }
+    },
+    {
+      "id": 16,
+      "type": "LoadImage",
+      "pos": [
+        450,
+        534
+      ],
+      "size": [
+        380,
+        420
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "LoadImage"
+      },
+      "inputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "COMBO",
+          "widget": {
+            "name": "image"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "IMAGE",
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            10
+          ]
+        },
+        {
+          "localized_name": "MASK",
+          "name": "MASK",
+          "type": "MASK",
+          "links": null
+        }
+      ],
+      "title": "Style image (style strength 0 = off)",
+      "widgets_values": [
+        "example.png",
+        "image"
+      ],
+      "widgets_values_named": {
+        "image": "example.png",
+        "upload": "image"
+      }
+    },
+    {
+      "id": 17,
+      "type": "MarkdownNote",
+      "pos": [
+        450,
+        978
+      ],
+      "size": [
+        380,
+        760
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "properties": {},
+      "inputs": [],
+      "outputs": [],
+      "title": "How to use",
+      "widgets_values": [
+        "## Geekatplay Generative Upscaler\n**Geekatplay Studio - Vladimir Chopine** · [geekatplay.com](https://www.geekatplay.com)\n\n**Creative upscale**: new fine texture of its own, and optionally the colours and finish of a style image. Shapes, faces and text stay those of the original.\n\n1. Load your image in **Original image**.\n2. Set **scale (x times larger)** and **creativity** on *Generative Upscale*. 0 only restores; 0.4 adds natural fine texture; 1 adds the most.\n3. For a style: load a picture in **Style image** and raise **style strength**. 0 ignores it; 0.5 takes its colours and a touch of its finish.\n4. Run, and watch the tiles being assembled in the view on *Generative Upscale*. Then drag the slider on **Before / After**.\n\nSeedVR2 restores the picture first. Qwen Image 2.1 then draws fine texture over every 1024 px tile of it, held to its shapes and colours.\n\n**Models**: SeedVR2 and Qwen3-VL 8B as in *GAP-Generative-Upscale-Beyond-4x*; `qwen_image_2.1_bf16.safetensors`, `qwen3vl_8b_int8_convrot.safetensors` and `qwen_image_2.1_vae_bf16.safetensors` for Qwen Image 2.1. Another detail model: swap these three loaders and set steps and cfg under *Advanced*.\n\n**Time** on an RTX 3090: about 3 to 6 min for 1100 → 2200 px (6 tiles), the first run longer while the models load."
+      ],
+      "widgets_values_named": {
+        "text": "## Geekatplay Generative Upscaler\n**Geekatplay Studio - Vladimir Chopine** · [geekatplay.com](https://www.geekatplay.com)\n\n**Creative upscale**: new fine texture of its own, and optionally the colours and finish of a style image. Shapes, faces and text stay those of the original.\n\n1. Load your image in **Original image**.\n2. Set **scale (x times larger)** and **creativity** on *Generative Upscale*. 0 only restores; 0.4 adds natural fine texture; 1 adds the most.\n3. For a style: load a picture in **Style image** and raise **style strength**. 0 ignores it; 0.5 takes its colours and a touch of its finish.\n4. Run, and watch the tiles being assembled in the view on *Generative Upscale*. Then drag the slider on **Before / After**.\n\nSeedVR2 restores the picture first. Qwen Image 2.1 then draws fine texture over every 1024 px tile of it, held to its shapes and colours.\n\n**Models**: SeedVR2 and Qwen3-VL 8B as in *GAP-Generative-Upscale-Beyond-4x*; `qwen_image_2.1_bf16.safetensors`, `qwen3vl_8b_int8_convrot.safetensors` and `qwen_image_2.1_vae_bf16.safetensors` for Qwen Image 2.1. Another detail model: swap these three loaders and set steps and cfg under *Advanced*.\n\n**Time** on an RTX 3090: about 3 to 6 min for 1100 → 2200 px (6 tiles), the first run longer while the models load."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    }
+  ],
+  "links": [
+    [
+      2,
+      7,
+      0,
+      8,
+      0,
+      "IMAGE"
+    ],
+    [
+      3,
+      6,
+      0,
+      8,
+      2,
+      "MODEL"
+    ],
+    [
+      4,
+      12,
+      0,
+      8,
+      3,
+      "VAE"
+    ],
+    [
+      5,
+      4,
+      0,
+      8,
+      19,
+      "CLIP"
+    ],
+    [
+      8,
+      2,
+      0,
+      8,
+      22,
+      "CLIP"
+    ],
+    [
+      9,
+      3,
+      0,
+      8,
+      23,
+      "VAE"
+    ],
+    [
+      10,
+      16,
+      0,
+      8,
+      24,
+      "IMAGE"
+    ],
+    [
+      11,
+      8,
+      0,
+      9,
+      0,
+      "IMAGE"
+    ],
+    [
+      12,
+      8,
+      2,
+      10,
+      0,
+      "STRING"
+    ],
+    [
+      13,
+      8,
+      1,
+      11,
+      1,
+      "IMAGE"
+    ],
+    [
+      14,
+      8,
+      0,
+      11,
+      2,
+      "IMAGE"
+    ],
+    [
+      16,
+      1,
+      0,
+      8,
+      20,
+      "MODEL"
+    ]
+  ],
+  "groups": [
+    {
+      "id": 1,
+      "title": "Restore models · always",
+      "bounding": [
+        10,
+        10,
+        400,
+        301.99997965494794
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 2,
+      "title": "Detail models",
+      "bounding": [
+        10,
+        342,
+        400,
+        660
+      ],
+      "color": "#8a5a9e",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 3,
+      "title": "Your image and style",
+      "bounding": [
+        430,
+        10,
+        420,
+        1718
+      ],
+      "color": "#4f8a5a",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 4,
+      "title": "Generative Upscale",
+      "bounding": [
+        870,
+        10,
+        480,
+        1718
+      ],
+      "color": "#b06634",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 5,
+      "title": "Result",
+      "bounding": [
+        1370,
+        10,
+        900,
+        1718
+      ],
+      "color": "#444444",
+      "font_size": 24,
+      "flags": {}
+    }
+  ],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.9,
+      "offset": [
+        416,
+        110
+      ]
+    }
+  },
+  "version": 0.4
+}

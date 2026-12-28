@@ -16,7 +16,7 @@ from comfy_extras.nodes_model_patch import ZImageFunControlnet
 from comfy_extras.nodes_post_processing import ColorTransfer
 from comfy_extras.nodes_textgen import _generate_text
 from comfy_extras.nodes_seedvr import SeedVR2Conditioning, SeedVR2PostProcessing, SeedVR2Preprocess
-from nodes import VAEDecode, VAEEncode
+from nodes import ControlNetApplyAdvanced, VAEDecode, VAEEncode
 from PIL import Image
 from server import PromptServer
 
@@ -67,7 +67,7 @@ CREATIVITY_RULES = [
     "Be imaginative: give every material intricate structure of its own, such as a richer weave, deeper grain, weathering or a fine pattern in the surface itself, as a master artist repainting this tile at high resolution would. Plain areas such as open water, sky or a smooth wall stay plain.",
 ]
 STYLED_RULE = "Describe the fine detail that style would show in exactly this content."
-CREATIVITY_TOOLTIP = "0 = only restore. Above 0 Z-Image draws new fine texture over the restored picture, tile by tile at full size, more of it the higher this is. Shapes, faces and colours stay those of the restore. Needs the detail models."
+CREATIVITY_TOOLTIP = "0 = only restore. Above 0 the detail model draws new fine texture over the restored picture, tile by tile at full size, more of it the higher this is. Shapes, faces and colours stay those of the restore. Needs the detail models."
 STYLE_TOOLTIP = "Optional image whose colours and finish the result takes on: its palette and tonal range are matched and the new texture is drawn in its finish. Shapes stay those of the original."
 STYLE_STRENGTH_TOOLTIP = "How far the colours and finish move towards the style image; 0 = ignore it."
 
@@ -152,6 +152,8 @@ class AssemblyView:
     def steps(self, index, model):
         """Sampling callback that shows the tile's prediction after every step."""
         f = model.get_model_object("latent_format")
+        if f.latent_rgb_factors is None:
+            return None
         previewer = latent_preview.Latent2RGBPreviewer(f.latent_rgb_factors, f.latent_rgb_factors_bias, f.latent_rgb_factors_reshape)
         return lambda step, total, x0: self.send("step", index=index, step=step, total=total, image=jpeg(previewer.decode_latent_to_preview(x0)))
 
@@ -183,11 +185,12 @@ def lock_structure(model, vae, reference, sigma):
     return model
 
 
-def render_tile(model, patch, vae, init, reference, render, positive, negative, seed, keep, on_step):
+def render_tile(model, patch, control_net, vae, init, reference, render, positive, negative, seed, keep, on_step):
     """Draw the tile from `init` noised to render["denoise"] (1 = from pure noise), leaving the `keep` pixels as they are.
 
-    `reference` is the same region of the enlarged level above. The tile ControlNet makes the model draw that
-    content, and the lock takes colour, tone and shapes from it; either one alone repaints or invents.
+    `reference` is the same region of the enlarged level above. The lock takes colour, tone and shapes from it, during
+    sampling when drawing from noise and always at the end; a tile ControlNet (the Z-Image `patch` or a regular
+    `control_net`) also makes the model draw that content.
     """
     h, w = init.shape[1:3]
     pad = (0, -w % 16, 0, -h % 16)
@@ -195,8 +198,12 @@ def render_tile(model, patch, vae, init, reference, render, positive, negative, 
     (latent,) = VAEEncode().encode(vae, pixels)
     if keep.any():
         latent["noise_mask"] = F.pad(1.0 - keep[None, None].float(), pad, mode="replicate")
-    (model,) = ZImageFunControlnet().diffsynth_controlnet(model, patch, vae, image=reference, strength=render["control"])
-    model = lock_structure(model, vae, reference, render["sigma"])
+    if patch is not None:
+        (model,) = ZImageFunControlnet().diffsynth_controlnet(model, patch, vae, image=reference, strength=render["control"])
+    if control_net is not None:
+        positive, negative = ControlNetApplyAdvanced().apply_controlnet(positive, negative, control_net, reference, render["control"], 0.0, 1.0, vae=vae)
+    if render["denoise"] >= 1:  # from the picture the shapes are already there; the VAE round trip of each step only softened them and drew a dot grid with Flux and Qwen Image
+        model = lock_structure(model, vae, reference, render["sigma"])
     samples = sample(model, seed, max(1, round(render["steps"] * render["denoise"])), render["cfg"], render["sampler_name"], render["scheduler"],
                      positive, negative, latent, denoise=render["denoise"], on_step=on_step)
     (decoded,) = VAEDecode().decode(vae, {"samples": samples})
@@ -306,7 +313,7 @@ def encode(clip, text):
     return clip.encode_from_tokens_scheduled(clip.tokenize(text))
 
 
-def refine(model, patch, clip, vae, image, tiles, render, view, title):
+def refine(model, patch, control_net, clip, vae, image, tiles, render, view, title):
     """Redraw the enlarged `image` tile by tile, each tile held to what `image` shows there."""
     check_canvas(image, tiles)
     w, h = tiles["canvas"]
@@ -323,8 +330,11 @@ def refine(model, patch, clip, vae, image, tiles, render, view, title):
         x0, y0, x1, y1 = tile["box"]
         keep, weight = seam_masks(done[y0:y1, x0:x1], tile["box"], w, h, max(1, tiles["overlap"] // 2))
         crop = canvas[:, y0:y1, x0:x1]
-        view.tile(i, crop, False)
-        out = render_tile(model, patch, vae, crop, base[:, y0:y1, x0:x1], render, positives[i], negative, render["seed"] + i, keep, view.steps(i, model))
+        # only the kept band comes from the neighbours: tiles overlap so much that starting from the canvas
+        # redrew the middle of the picture up to four times, and every pass made it softer
+        start = torch.where(keep[None, :, :, None], crop, base[:, y0:y1, x0:x1])
+        view.tile(i, start, False)
+        out = render_tile(model, patch, control_net, vae, start, base[:, y0:y1, x0:x1], render, positives[i], negative, render["seed"] + i, keep, view.steps(i, model))
         canvas[:, y0:y1, x0:x1] = crop + weight[None, :, :, None] * (out - crop)
         done[y0:y1, x0:x1] = True
         view.tile(i, canvas[:, y0:y1, x0:x1], True)
@@ -332,7 +342,7 @@ def refine(model, patch, clip, vae, image, tiles, render, view, title):
     return canvas, {**tiles, "render": render}
 
 
-def verify_repair(model, patch, clip, vae, source, base, image, tiles, max_rounds, difference_threshold, vlm, max_length, node_id, view):
+def verify_repair(model, patch, control_net, clip, vae, source, base, image, tiles, max_rounds, difference_threshold, vlm, max_length, node_id, view):
     """Shrink every tile of `image` back to `source`, the level it was enlarged from, and redraw the ones that no longer agree with it.
 
     `base` is the canvas the tiles were rendered on; a repaired tile is drawn on it again.
@@ -383,7 +393,7 @@ def verify_repair(model, patch, clip, vae, source, base, image, tiles, max_round
             keep, weight = seam_masks(torch.ones(crop.shape[1:3], dtype=torch.bool), tile["box"], w, h, max(1, tiles["overlap"] // 2))
             start = torch.where(keep[None, :, :, None], crop, reference)
             view.tile(n, start, False)
-            out = render_tile(model, patch, vae, start, reference, render, positives[i], negative, render["seed"] + 7919 * (round_index + 1) + i, keep, view.steps(n, model))
+            out = render_tile(model, patch, control_net, vae, start, reference, render, positives[i], negative, render["seed"] + 7919 * (round_index + 1) + i, keep, view.steps(n, model))
             candidate = crop + weight[None, :, :, None] * (out - crop)
             new_diff = low_frequency_difference(candidate[:1], original_region(source[:1], tile["box"], tiles["canvas"]))
             # a difference failure must improve; a VLM failure may not get noticeably worse
@@ -448,7 +458,7 @@ class TilePrompts(io.ComfyNode):
                 io.Image.Input("image", tooltip="The enlarged image for this level."),
                 io.Image.Input("original", tooltip="The original image, used to work out the magnification."),
                 Analysis.Input("analysis"),
-                io.Int.Input("tile_size", default=1024, min=256, max=4096, step=64, tooltip="Use the native resolution of the model (1024 for Z-Image)."),
+                io.Int.Input("tile_size", default=1024, min=256, max=4096, step=64, tooltip="Use the native resolution of the detail model, 1024 for most."),
                 io.Int.Input("overlap", default=128, min=0, max=1024, step=8, tooltip="Overlap between tiles. Half of it is kept from the finished neighbour as context."),
                 slider("creativity", 0.0, "0 = describe only the detail a sharp photograph of this content would show; higher values ask for richer, more inventive detail."),
                 io.Int.Input("max_length", default=220, min=32, max=2048, advanced=True),
@@ -474,8 +484,11 @@ SAMPLER_INPUTS = [
     io.Combo.Input("sampler_name", options=comfy.samplers.KSampler.SAMPLERS, default="euler"),
     io.Combo.Input("scheduler", options=comfy.samplers.KSampler.SCHEDULERS, default="simple"),
 ]
-PATCH_TOOLTIP = "Z-Image-Fun-Controlnet-Tile, loaded with Load Model Patch. It makes the model draw what is already in the tile."
+MODEL_TOOLTIP = "The detail model: Z-Image base, Flux.3 Klein base, Qwen Image 2.1, Chroma or any other image model."
+PATCH_TOOLTIP = "Z-Image only: Z-Image-Fun-Controlnet-Tile, loaded with Load Model Patch. It makes the model draw what is already in the tile."
+CONTROL_NET_TOOLTIP = "Optional tile or upscale ControlNet for the detail model, loaded with Load ControlNet Model (for example the SDXL tile ControlNet). Without one the structure lock alone holds the shapes."
 CONTROL_TOOLTIP = "Strength of the tile ControlNet. Below 1 the model starts to invent lines and texture of its own."
+CONTROL_NET = io.ControlNet.Input("control_net", optional=True, tooltip=CONTROL_NET_TOOLTIP)
 
 
 class GenerativeTileRefine(io.ComfyNode):
@@ -485,10 +498,10 @@ class GenerativeTileRefine(io.ComfyNode):
             node_id="GGUGenerativeTileRefine",
             display_name="Generative Tile Refine | GAP Generative Upscaler",
             category=CATEGORY,
-            description="Redraws every tile of an enlarged image with its own prompt. The tile ControlNet and a lock on colour, tone and shapes hold each tile to what the image shows there, and each tile continues its finished neighbours so nothing is cross-faded.",
+            description="Redraws every tile of an enlarged image with its own prompt. A lock on colour, tone and shapes, and a tile ControlNet if connected, hold each tile to what the image shows there, and each tile continues its finished neighbours so nothing is cross-faded.",
             inputs=[
-                io.Model.Input("model", tooltip="Z-Image base."),
-                ModelPatch.Input("model_patch", tooltip=PATCH_TOOLTIP),
+                io.Model.Input("model", tooltip=MODEL_TOOLTIP),
+                ModelPatch.Input("model_patch", optional=True, tooltip=PATCH_TOOLTIP),
                 io.Clip.Input("clip", tooltip="Text encoder of the model."),
                 io.Vae.Input("vae"),
                 io.Image.Input("image", tooltip="The enlarged image the tiles were planned on. Enlarge by 2x or less per level."),
@@ -496,6 +509,7 @@ class GenerativeTileRefine(io.ComfyNode):
                 *SAMPLER_INPUTS,
                 io.Float.Input("control", default=1.0, min=0.0, max=2.0, step=0.05, tooltip=CONTROL_TOOLTIP),
                 io.Float.Input("lock_radius", default=3.0, min=0.1, max=32.0, step=0.1, tooltip="Lock blur radius in pixels of this image: 1.5 times the enlargement. Everything coarser than this comes from the image, everything finer from the model."),
+                CONTROL_NET,
             ],
             outputs=[
                 io.Image.Output(display_name="image"),
@@ -505,9 +519,9 @@ class GenerativeTileRefine(io.ComfyNode):
         )
 
     @classmethod
-    def execute(cls, model, model_patch, clip, vae, image, tiles, seed, steps, cfg, sampler_name, scheduler, control, lock_radius) -> io.NodeOutput:
+    def execute(cls, model, clip, vae, image, tiles, seed, steps, cfg, sampler_name, scheduler, control, lock_radius, model_patch=None, control_net=None) -> io.NodeOutput:
         render = {"seed": seed, "steps": steps, "cfg": cfg, "sampler_name": sampler_name, "scheduler": scheduler, "control": control, "sigma": lock_radius, "denoise": 1.0}
-        return io.NodeOutput(*refine(model, model_patch, clip, vae, image, tiles, render, AssemblyView(cls.hidden.unique_id), "Generative Tile Refine"))
+        return io.NodeOutput(*refine(model, model_patch, control_net, clip, vae, image, tiles, render, AssemblyView(cls.hidden.unique_id), "Generative Tile Refine"))
 
 
 class VerifyRepair(io.ComfyNode):
@@ -519,8 +533,8 @@ class VerifyRepair(io.ComfyNode):
             category=CATEGORY,
             description="Shrinks every refined tile back and compares it with the image it was enlarged from. Tiles that differ too much or that the VLM finds changed (other objects, faces, text) are redrawn with a new seed, round after round, until they agree or the rounds run out.",
             inputs=[
-                io.Model.Input("model", tooltip="Z-Image base."),
-                ModelPatch.Input("model_patch", tooltip=PATCH_TOOLTIP),
+                io.Model.Input("model", tooltip=MODEL_TOOLTIP),
+                ModelPatch.Input("model_patch", optional=True, tooltip=PATCH_TOOLTIP),
                 io.Clip.Input("clip", tooltip="Text encoder of the model."),
                 io.Vae.Input("vae"),
                 io.Image.Input("source", tooltip="The image before it was enlarged for this level."),
@@ -530,6 +544,7 @@ class VerifyRepair(io.ComfyNode):
                 io.Float.Input("difference_threshold", default=0.06, min=0.0, max=1.0, step=0.005, tooltip="Mean difference against the source region above which a tile is redrawn."),
                 io.Clip.Input("vlm", optional=True, tooltip=VLM_TOOLTIP + " Without it only the difference check runs."),
                 io.Int.Input("max_length", default=160, min=32, max=2048, advanced=True),
+                CONTROL_NET,
             ],
             outputs=[
                 io.Image.Output(display_name="image"),
@@ -539,9 +554,9 @@ class VerifyRepair(io.ComfyNode):
         )
 
     @classmethod
-    def execute(cls, model, model_patch, clip, vae, source, image, tiles, max_rounds, difference_threshold, vlm=None, max_length=160) -> io.NodeOutput:
+    def execute(cls, model, clip, vae, source, image, tiles, max_rounds, difference_threshold, vlm=None, max_length=160, model_patch=None, control_net=None) -> io.NodeOutput:
         w, h = tiles["canvas"]
-        return io.NodeOutput(*verify_repair(model, model_patch, clip, vae, source, lanczos(source[..., :3], w, h), image, tiles, max_rounds, difference_threshold, vlm, max_length, cls.hidden.unique_id, AssemblyView(cls.hidden.unique_id)))
+        return io.NodeOutput(*verify_repair(model, model_patch, control_net, clip, vae, source, lanczos(source[..., :3], w, h), image, tiles, max_rounds, difference_threshold, vlm, max_length, cls.hidden.unique_id, AssemblyView(cls.hidden.unique_id)))
 
 
 class RestoreTiles(io.ComfyNode):
@@ -576,14 +591,14 @@ class GenerativeUpscale(io.ComfyNode):
             node_id="GGUGenerativeUpscale",
             display_name="Generative Upscale | GAP Generative Upscaler",
             category=CATEGORY,
-            description="Makes the image `scale` times larger in one node. The first level, up to 4x, is restored with SeedVR2. Every level after it doubles the size at most and is redrawn tile by tile by Z-Image, each tile with its own prompt, held to the level above and checked against it. With creativity above 0 or a style image, Z-Image draws new fine texture over the restored first level, held to its shapes and colours.",
+            description="Makes the image `scale` times larger in one node. The first level, up to 4x, is restored with SeedVR2. Every level after it doubles the size at most and is redrawn tile by tile by the detail model (Z-Image, Flux, Qwen Image...), each tile with its own prompt, held to the level above and checked against it. With creativity above 0 or a style image, the detail model draws new fine texture over the restored first level, held to its shapes and colours.",
             inputs=[
                 io.Image.Input("image", tooltip="The original image."),
                 io.Float.Input("scale", default=4.0, min=1.0, max=128.0, step=0.5, display_name="scale (x times larger)", tooltip="Final size = original size x scale, for example 4 turns 1024 px into 4096 px. The levels are planned automatically."),
                 io.Model.Input("restore_model", tooltip="SeedVR2 model. It sharpens the first level (up to 4x) and keeps shapes, faces and colours as they are."),
                 io.Vae.Input("restore_vae", tooltip="SeedVR2 VAE."),
-                io.Clip.Input("vlm", optional=True, tooltip=VLM_TOOLTIP + " Writes the prompts and checks the result. vlm, model, model_patch, clip and vae are only needed past 4x, for creativity and for a style image; without them the image is only resized past 4x."),
-                io.Model.Input("model", optional=True, tooltip="Z-Image base. It draws the creative detail and the new detail of every level past 4x."),
+                io.Clip.Input("vlm", optional=True, tooltip=VLM_TOOLTIP + " Writes the prompts and checks the result. vlm, model, clip and vae are needed for creativity, a style image and levels past 4x; without them the image is only resized past 4x."),
+                io.Model.Input("model", optional=True, tooltip=MODEL_TOOLTIP + " It draws the creative detail and the new detail of every level past 4x."),
                 ModelPatch.Input("model_patch", optional=True, tooltip=PATCH_TOOLTIP),
                 io.Clip.Input("clip", optional=True, tooltip="Text encoder of the model."),
                 io.Vae.Input("vae", optional=True, tooltip="VAE of the model."),
@@ -603,6 +618,7 @@ class GenerativeUpscale(io.ComfyNode):
                 io.Float.Input("control", default=1.0, min=0.0, max=2.0, step=0.05, advanced=True, tooltip=CONTROL_TOOLTIP),
                 io.Float.Input("lock_radius", default=1.5, min=0.1, max=16.0, step=0.1, advanced=True, tooltip="Lock blur radius in pixels of the level above. Everything coarser than this comes from that level, everything finer from the model."),
                 io.Float.Input("difference_threshold", default=0.06, min=0.0, max=1.0, step=0.005, advanced=True),
+                CONTROL_NET,
             ],
             outputs=[
                 io.Image.Output(display_name="image"),
@@ -614,26 +630,26 @@ class GenerativeUpscale(io.ComfyNode):
 
     @classmethod
     def execute(cls, image, scale, restore_model, restore_vae, creativity, style_strength, notes, scene_width_m, verify_rounds, seed, tile_size, overlap, steps, cfg,
-                sampler_name, scheduler, control, lock_radius, difference_threshold, style_image=None, vlm=None, model=None, model_patch=None, clip=None, vae=None) -> io.NodeOutput:
+                sampler_name, scheduler, control, lock_radius, difference_threshold, style_image=None, vlm=None, model=None, model_patch=None, control_net=None, clip=None, vae=None) -> io.NodeOutput:
         node_id = cls.hidden.unique_id
         view = AssemblyView(node_id)
         original = image[..., :3].float().cpu()
         h, w = original.shape[1:3]
         target = (round(w * scale), round(h * scale))
         lines = []
-        connected = [x is not None for x in (vlm, model, model_patch, clip, vae)]
+        connected = [x is not None for x in (vlm, model, clip, vae)]
         if style_image is not None and style_strength <= 0:
             lines.append("style image ignored: style_strength is 0")
             style_image = None
         strength = max(creativity, style_strength if style_image is not None else 0.0)
         if strength > 0 and not all(connected):
-            lines.append("creativity and style skipped: they need vlm, model, model_patch, clip and vae. Use GAP-Generative-Upscale-Creative.json.")
-            strength, style_image = 0.0, None
+            raise ValueError("Creativity and the style image need the detail model: connect vlm, model, clip and vae, or open one of the GAP-Generative-Upscale-Creative workflows. "
+                             "To only restore, set creativity to 0 and remove the style image.")
         sizes = pass_sizes(w, h, target[0] / w)[:-1] + [target]
         lines.insert(0, f"{original.shape[2]}x{original.shape[1]} -> {target[0]}x{target[1]} ({scale:g}x) in {len(sizes)} level(s): " + ", ".join(f"{a}x{b}" for a, b in sizes))
         generate = len(sizes) > 1 and any(connected)
         if generate and not all(connected):
-            raise ValueError("Levels past 4x need vlm, model, model_patch, clip and vae. Connect all five, or none of them to only resize past 4x.")
+            raise ValueError("Levels past 4x need vlm, model, clip and vae. Connect all four, or none of them to only resize past 4x.")
         sampling = {"seed": seed, "steps": steps, "cfg": cfg, "sampler_name": sampler_name, "scheduler": scheduler}
         # one pass per model: everything the VLM writes comes first, then the restore, then the detail
         style_ref = ""
@@ -661,7 +677,7 @@ class GenerativeUpscale(io.ComfyNode):
                     boxes = tile_grid(pw, ph, tile_size, overlap)
                     tiles = {"canvas": (pw, ph), "overlap": overlap, "tiles": [{"box": box, "prompt": prompt} for box in boxes]}
                     render = {**sampling, "control": control, "sigma": lock_radius * (1 + 2 * strength), "denoise": 0.15 + 0.3 * strength}
-                    current, _ = refine(model, model_patch, clip, vae, current, tiles, render, view, "Creative detail (Z-Image)")
+                    current, _ = refine(model, model_patch, control_net, clip, vae, current, tiles, render, view, "Creative detail")
                     lines.append(f"detail drawn in {len(boxes)} tiles, strength {strength:g} (denoise {render['denoise']:.2f}, lock {render['sigma']:.1f} px): {prompt}")
                 continue
             if not generate:
@@ -669,8 +685,8 @@ class GenerativeUpscale(io.ComfyNode):
                 continue
             tiles, report = plan_tiles(vlm, current, original, analysis, tile_size, overlap, 0.0, 220, seed + 1000 * k, node_id)
             render = {**sampling, "seed": seed + 1000 * k, "control": control, "sigma": lock_radius * pw / source.shape[2], "denoise": 1.0}
-            refined, tiles = refine(model, model_patch, clip, vae, current, tiles, render, view, f"Level {k + 1} detail (Z-Image)")
-            current, verify_report = verify_repair(model, model_patch, clip, vae, source, current, refined, tiles, verify_rounds, difference_threshold, vlm, 160, node_id, view)
+            refined, tiles = refine(model, model_patch, control_net, clip, vae, current, tiles, render, view, f"Level {k + 1} detail")
+            current, verify_report = verify_repair(model, model_patch, control_net, clip, vae, source, current, refined, tiles, verify_rounds, difference_threshold, vlm, 160, node_id, view)
             lines += [f"--- level {k + 1}: {pw}x{ph}, generated", report, verify_report]
         return io.NodeOutput(current, lanczos(image[..., :3], *target), "\n".join(lines))
 
