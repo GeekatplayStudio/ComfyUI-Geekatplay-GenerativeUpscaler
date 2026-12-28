@@ -1,7 +1,7 @@
 [project]
 name = "geekatplay-generative-upscaler"
 description = "Upscaler for ComfyUI that keeps the picture: set one scale value. SeedVR2 restores up to 4x; past that Z-Image with a tile ControlNet redraws each 2x level tile by tile from VLM prompts, held to and checked against the level above. A creativity slider and an optional style image for creative upscales. Before/after output. By Geekatplay Studio - Vladimir Chopine."
-version = "0.5.0"
+version = "0.6.0"
 license = { file = "LICENSE" }
 authors = [{ name = "Geekatplay Studio - Vladimir Chopine", email = "info@geekatplay.com" }]
 readme = "README.md"

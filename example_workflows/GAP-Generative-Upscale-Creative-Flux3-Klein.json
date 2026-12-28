@@ -365,10 +365,10 @@
       ],
       "size": [
         440,
-        875.9999593098958
+        973.9999728732639
       ],
       "flags": {},
-      "order": 12,
+      "order": 9,
       "mode": 0,
       "properties": {
         "Node name for S&R": "GGUGenerativeUpscale"
@@ -537,6 +537,24 @@
           "link": null
         },
         {
+          "localized_name": "mode",
+          "name": "mode",
+          "type": "COMBO",
+          "widget": {
+            "name": "mode"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "quality",
+          "name": "quality",
+          "type": "FLOAT",
+          "widget": {
+            "name": "quality"
+          },
+          "link": null
+        },
+        {
           "localized_name": "vlm",
           "name": "vlm",
           "shape": 7,
@@ -577,6 +595,13 @@
           "shape": 7,
           "type": "IMAGE",
           "link": 10
+        },
+        {
+          "localized_name": "control_net",
+          "name": "control_net",
+          "shape": 7,
+          "type": "CONTROL_NET",
+          "link": null
         }
       ],
       "outputs": [
@@ -618,12 +643,14 @@
         1024,
         128,
         20,
-        4.0,
+        4,
         "euler",
         "simple",
         1,
-        3.0,
-        0.06
+        3,
+        0.06,
+        "faithful",
+        0.5
       ],
       "widgets_values_named": {
         "scale": 2,
@@ -637,12 +664,14 @@
         "tile_size": 1024,
         "overlap": 128,
         "steps": 20,
-        "cfg": 4.0,
+        "cfg": 4,
         "sampler_name": "euler",
         "scheduler": "simple",
         "control": 1,
-        "lock_radius": 3.0,
-        "difference_threshold": 0.06
+        "lock_radius": 3,
+        "difference_threshold": 0.06,
+        "mode": "faithful",
+        "quality": 0.5
       },
       "color": "#7a3f1a",
       "bgcolor": "#4a2a14"
@@ -659,7 +688,7 @@
         300
       ],
       "flags": {},
-      "order": 13,
+      "order": 10,
       "mode": 0,
       "properties": {},
       "inputs": [
@@ -700,14 +729,14 @@
       "type": "PreviewAny",
       "pos": [
         890,
-        1019.9999593098958
+        1117.999972873264
       ],
       "size": [
         440,
         380
       ],
       "flags": {},
-      "order": 15,
+      "order": 12,
       "mode": 0,
       "properties": {
         "Node name for S&R": "PreviewAny"
@@ -744,7 +773,7 @@
         860
       ],
       "flags": {},
-      "order": 14,
+      "order": 11,
       "mode": 0,
       "properties": {
         "Node name for S&R": "ImageCompare"
@@ -837,7 +866,7 @@
         420
       ],
       "flags": {},
-      "order": 8,
+      "order": 7,
       "mode": 0,
       "properties": {
         "Node name for S&R": "LoadImage"
@@ -888,20 +917,20 @@
       ],
       "size": [
         380,
-        760
+        840
       ],
       "flags": {},
-      "order": 9,
+      "order": 8,
       "mode": 0,
       "properties": {},
       "inputs": [],
       "outputs": [],
       "title": "How to use",
       "widgets_values": [
-        "## Geekatplay Generative Upscaler\n**Geekatplay Studio - Vladimir Chopine** · [geekatplay.com](https://www.geekatplay.com)\n\n**Creative upscale**: new fine texture of its own, and optionally the colours and finish of a style image. Shapes, faces and text stay those of the original.\n\n1. Load your image in **Original image**.\n2. Set **scale (x times larger)** and **creativity** on *Generative Upscale*. 0 only restores; 0.4 adds natural fine texture; 1 adds the most.\n3. For a style: load a picture in **Style image** and raise **style strength**. 0 ignores it; 0.5 takes its colours and a touch of its finish.\n4. Run, and watch the tiles being assembled in the view on *Generative Upscale*. Then drag the slider on **Before / After**.\n\nSeedVR2 restores the picture first. Flux.3 Klein base then draws fine texture over every 1024 px tile of it, held to its shapes and colours.\n\n**Models**: SeedVR2 and Qwen3-VL 8B as in *GAP-Generative-Upscale-Beyond-4x*; `flux3_image_klein_base_int8_convrot.safetensors`, `qwen3vl_4b_int8_convrot.safetensors` and `flux2-vae.safetensors` for Flux.3 Klein base. Another detail model: swap these three loaders and set steps and cfg under *Advanced*.\n\n**Time** on an RTX 3090: about 2 to 3 min for 1100 → 2200 px (6 tiles)."
+        "## Geekatplay Generative Upscaler\n**Geekatplay Studio - Vladimir Chopine** · [geekatplay.com](https://www.geekatplay.com)\n\n**Creative upscale**: new fine texture of its own, and optionally the colours and finish of a style image. In faithful mode shapes, faces and text stay those of the original.\n\n1. Load your image in **Original image**.\n2. Set **scale (x times larger)** and **creativity** on *Generative Upscale*. 0 only restores; 0.4 adds natural fine texture; 1 adds the most.\n3. For a style: load a picture in **Style image** and raise **style strength**. 0 ignores it; 0.5 takes its colours and a touch of its finish.\n4. **mode**: *faithful* adds fine texture and keeps every shape; *reimagine* redraws more freely, like Magnific: new detail, materials and small objects, with the composition and colours kept.\n5. **quality**: 0.5 is balanced; lower is faster, higher is better and slower.\n6. Run, and watch the tiles being assembled in the view on *Generative Upscale*. Then drag the slider on **Before / After**.\n\nSeedVR2 restores the picture first. Flux.3 Klein base then draws fine texture over every 1024 px tile of it, held to its shapes and colours.\n\n**Models**: SeedVR2 and Qwen3-VL 8B as in *GAP-Generative-Upscale-Beyond-4x*; `flux3_image_klein_base_int8_convrot.safetensors`, `qwen3vl_4b_int8_convrot.safetensors` and `flux2-vae.safetensors` for Flux.3 Klein base. Another detail model: swap these three loaders and set steps and cfg under *Advanced*.\n\n**Time** on an RTX 3090: about 2 to 3 min for 1100 → 2200 px (6 tiles)."
       ],
       "widgets_values_named": {
-        "text": "## Geekatplay Generative Upscaler\n**Geekatplay Studio - Vladimir Chopine** · [geekatplay.com](https://www.geekatplay.com)\n\n**Creative upscale**: new fine texture of its own, and optionally the colours and finish of a style image. Shapes, faces and text stay those of the original.\n\n1. Load your image in **Original image**.\n2. Set **scale (x times larger)** and **creativity** on *Generative Upscale*. 0 only restores; 0.4 adds natural fine texture; 1 adds the most.\n3. For a style: load a picture in **Style image** and raise **style strength**. 0 ignores it; 0.5 takes its colours and a touch of its finish.\n4. Run, and watch the tiles being assembled in the view on *Generative Upscale*. Then drag the slider on **Before / After**.\n\nSeedVR2 restores the picture first. Flux.3 Klein base then draws fine texture over every 1024 px tile of it, held to its shapes and colours.\n\n**Models**: SeedVR2 and Qwen3-VL 8B as in *GAP-Generative-Upscale-Beyond-4x*; `flux3_image_klein_base_int8_convrot.safetensors`, `qwen3vl_4b_int8_convrot.safetensors` and `flux2-vae.safetensors` for Flux.3 Klein base. Another detail model: swap these three loaders and set steps and cfg under *Advanced*.\n\n**Time** on an RTX 3090: about 2 to 3 min for 1100 → 2200 px (6 tiles)."
+        "text": "## Geekatplay Generative Upscaler\n**Geekatplay Studio - Vladimir Chopine** · [geekatplay.com](https://www.geekatplay.com)\n\n**Creative upscale**: new fine texture of its own, and optionally the colours and finish of a style image. In faithful mode shapes, faces and text stay those of the original.\n\n1. Load your image in **Original image**.\n2. Set **scale (x times larger)** and **creativity** on *Generative Upscale*. 0 only restores; 0.4 adds natural fine texture; 1 adds the most.\n3. For a style: load a picture in **Style image** and raise **style strength**. 0 ignores it; 0.5 takes its colours and a touch of its finish.\n4. **mode**: *faithful* adds fine texture and keeps every shape; *reimagine* redraws more freely, like Magnific: new detail, materials and small objects, with the composition and colours kept.\n5. **quality**: 0.5 is balanced; lower is faster, higher is better and slower.\n6. Run, and watch the tiles being assembled in the view on *Generative Upscale*. Then drag the slider on **Before / After**.\n\nSeedVR2 restores the picture first. Flux.3 Klein base then draws fine texture over every 1024 px tile of it, held to its shapes and colours.\n\n**Models**: SeedVR2 and Qwen3-VL 8B as in *GAP-Generative-Upscale-Beyond-4x*; `flux3_image_klein_base_int8_convrot.safetensors`, `qwen3vl_4b_int8_convrot.safetensors` and `flux2-vae.safetensors` for Flux.3 Klein base. Another detail model: swap these three loaders and set steps and cfg under *Advanced*.\n\n**Time** on an RTX 3090: about 2 to 3 min for 1100 → 2200 px (6 tiles)."
       },
       "color": "#432",
       "bgcolor": "#653"
@@ -931,38 +960,6 @@
       8,
       3,
       "VAE"
-    ],
-    [
-      5,
-      4,
-      0,
-      8,
-      19,
-      "CLIP"
-    ],
-    [
-      8,
-      2,
-      0,
-      8,
-      22,
-      "CLIP"
-    ],
-    [
-      9,
-      3,
-      0,
-      8,
-      23,
-      "VAE"
-    ],
-    [
-      10,
-      16,
-      0,
-      8,
-      24,
-      "IMAGE"
     ],
     [
       11,
@@ -997,12 +994,44 @@
       "IMAGE"
     ],
     [
+      5,
+      4,
+      0,
+      8,
+      21,
+      "CLIP"
+    ],
+    [
       16,
       1,
       0,
       8,
-      20,
+      22,
       "MODEL"
+    ],
+    [
+      8,
+      2,
+      0,
+      8,
+      24,
+      "CLIP"
+    ],
+    [
+      9,
+      3,
+      0,
+      8,
+      25,
+      "VAE"
+    ],
+    [
+      10,
+      16,
+      0,
+      8,
+      26,
+      "IMAGE"
     ]
   ],
   "groups": [
@@ -1016,7 +1045,6 @@
         301.99997965494794
       ],
       "color": "#3f789e",
-      "font_size": 24,
       "flags": {}
     },
     {
@@ -1029,7 +1057,6 @@
         660
       ],
       "color": "#8a5a9e",
-      "font_size": 24,
       "flags": {}
     },
     {
@@ -1039,10 +1066,9 @@
         430,
         10,
         420,
-        1718
+        1828
       ],
       "color": "#4f8a5a",
-      "font_size": 24,
       "flags": {}
     },
     {
@@ -1052,10 +1078,9 @@
         870,
         10,
         480,
-        1718
+        1828
       ],
       "color": "#b06634",
-      "font_size": 24,
       "flags": {}
     },
     {
@@ -1065,10 +1090,9 @@
         1370,
         10,
         900,
-        1718
+        1828
       ],
       "color": "#444444",
-      "font_size": 24,
       "flags": {}
     }
   ],

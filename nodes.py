@@ -67,7 +67,12 @@ CREATIVITY_RULES = [
     "Be imaginative: give every material intricate structure of its own, such as a richer weave, deeper grain, weathering or a fine pattern in the surface itself, as a master artist repainting this tile at high resolution would. Plain areas such as open water, sky or a smooth wall stay plain.",
 ]
 STYLED_RULE = "Describe the fine detail that style would show in exactly this content."
-CREATIVITY_TOOLTIP = "0 = only restore. Above 0 the detail model draws new fine texture over the restored picture, tile by tile at full size, more of it the higher this is. Shapes, faces and colours stay those of the restore. Needs the detail models."
+CREATIVITY_TOOLTIP = "0 = only restore. Above 0 the detail model draws over the restored picture, tile by tile at full size, more freely the higher this is: new fine texture in faithful mode, new detail and materials in reimagine mode. Needs the detail models."
+MODE_TOOLTIP = ("faithful: creativity adds fine texture; shapes, faces and text stay exactly those of the original. "
+                "reimagine: creativity redraws the picture more freely, like Magnific: from a rich description of the whole picture and a noisier start, "
+                "and only the larger shapes and the colours are held to the original, so new detail, materials and small objects can appear.")
+QUALITY_TOOLTIP = ("Speed against quality. 0.5 = the steps and overlap set under Advanced. Lower uses fewer sampling steps and less tile overlap (0 = about half the time); "
+                   "higher uses more of both (1 = about 1.5x the time).")
 STYLE_TOOLTIP = "Optional image whose colours and finish the result takes on: its palette and tonal range are matched and the new texture is drawn in its finish. Shapes stay those of the original."
 STYLE_STRENGTH_TOOLTIP = "How far the colours and finish move towards the style image; 0 = ignore it."
 
@@ -78,6 +83,9 @@ Reply with one JSON object only, with these keys:
 
 DETAIL_PROMPT = """Write a prompt for a diffusion model that will add fine detail to small parts of this picture{style}. Start with its medium, then list the materials and surfaces that are visible and describe the fine structure each one shows up close, such as the weave of cloth, pores of skin, strands of hair, grain of wood, needles and leaves of plants, grain of stone or ripples of water. Do not describe the composition or where things are. Plain areas such as a backdrop, sky or a smooth wall stay plain.
 Reply with one JSON object only: {{"prompt": "50 to 90 words"}}"""
+
+REIMAGINE_PROMPT = """Write a prompt for a diffusion model that will repaint this picture at high resolution with rich new detail{style}. Describe what it shows as a vivid, specific caption: the subject, every visible object and its material, the setting, the lighting, the colours and the medium. Say how each material looks in fine detail at this scale, such as the strata and cracks of rock, individual trees and branches, ripples on water, folds and weave of cloth, strands of hair. Name nothing that is not in the picture.
+Reply with one JSON object only: {{"prompt": "80 to 140 words"}}"""
 
 TILE_PROMPT = """Image 1 is the whole picture; the red box marks one tile. Image 2 is that tile, enlarged and still soft.
 The picture: {summary} Lighting: {lighting}. Palette: {palette}.
@@ -186,7 +194,7 @@ def lock_structure(model, vae, reference, sigma):
 
 
 def render_tile(model, patch, control_net, vae, init, reference, render, positive, negative, seed, keep, on_step):
-    """Draw the tile from `init` noised to render["denoise"] (1 = from pure noise), leaving the `keep` pixels as they are.
+    """Draw the tile from `init` noised to render["denoise"] (1 = from pure noise), holding pixels to `init` as far as `keep` (0 to 1) says.
 
     `reference` is the same region of the enlarged level above. The lock takes colour, tone and shapes from it, during
     sampling when drawing from noise and always at the end; a tile ControlNet (the Z-Image `patch` or a regular
@@ -243,9 +251,9 @@ def describe_style(vlm, style_image, max_length, seed, node_id):
     return ", ".join(p for p in (as_text(data.get("medium")), as_text(data.get("style"))) if p) or reply[:200].strip()
 
 
-def detail_prompt(vlm, image, style_ref, seed, node_id):
+def detail_prompt(vlm, template, image, style_ref, seed, node_id):
     style = f", drawn in this finish: {style_ref}" if style_ref else ""
-    reply = ask_vlm(vlm, DETAIL_PROMPT.format(style=style), [fit(image[:1], 768)], 300, seed, node_id)
+    reply = ask_vlm(vlm, template.format(style=style), [fit(image[:1], 768)], 400, seed, node_id)
     prompt = str(parse_reply(reply).get("prompt") or "").strip() or reply.strip()
     return f"{prompt} {style_ref}. Sharp, intricate fine detail, high resolution." if style_ref else f"{prompt} Sharp, intricate fine detail, high resolution."
 
@@ -332,7 +340,11 @@ def refine(model, patch, control_net, clip, vae, image, tiles, render, view, tit
         crop = canvas[:, y0:y1, x0:x1]
         # only the kept band comes from the neighbours: tiles overlap so much that starting from the canvas
         # redrew the middle of the picture up to four times, and every pass made it softer
-        start = torch.where(keep[None, :, :, None], crop, base[:, y0:y1, x0:x1])
+        if render["denoise"] < 1:  # a free redraw could not join a band held exactly and left a hard line at its end; fade the neighbour out across it
+            keep = 1.0 - weight
+            start = crop + weight[None, :, :, None] * (base[:, y0:y1, x0:x1] - crop)
+        else:
+            start = torch.where(keep[None, :, :, None], crop, base[:, y0:y1, x0:x1])
         view.tile(i, start, False)
         out = render_tile(model, patch, control_net, vae, start, base[:, y0:y1, x0:x1], render, positives[i], negative, render["seed"] + i, keep, view.steps(i, model))
         canvas[:, y0:y1, x0:x1] = crop + weight[None, :, :, None] * (out - crop)
@@ -619,6 +631,9 @@ class GenerativeUpscale(io.ComfyNode):
                 io.Float.Input("lock_radius", default=1.5, min=0.1, max=16.0, step=0.1, advanced=True, tooltip="Lock blur radius in pixels of the level above. Everything coarser than this comes from that level, everything finer from the model."),
                 io.Float.Input("difference_threshold", default=0.06, min=0.0, max=1.0, step=0.005, advanced=True),
                 CONTROL_NET,
+                # last, so saved workflows keep their widget values
+                io.Combo.Input("mode", options=["faithful", "reimagine"], default="faithful", tooltip=MODE_TOOLTIP),
+                slider("quality", 0.5, QUALITY_TOOLTIP),
             ],
             outputs=[
                 io.Image.Output(display_name="image"),
@@ -630,7 +645,7 @@ class GenerativeUpscale(io.ComfyNode):
 
     @classmethod
     def execute(cls, image, scale, restore_model, restore_vae, creativity, style_strength, notes, scene_width_m, verify_rounds, seed, tile_size, overlap, steps, cfg,
-                sampler_name, scheduler, control, lock_radius, difference_threshold, style_image=None, vlm=None, model=None, model_patch=None, control_net=None, clip=None, vae=None) -> io.NodeOutput:
+                sampler_name, scheduler, control, lock_radius, difference_threshold, mode="faithful", quality=0.5, style_image=None, vlm=None, model=None, model_patch=None, control_net=None, clip=None, vae=None) -> io.NodeOutput:
         node_id = cls.hidden.unique_id
         view = AssemblyView(node_id)
         original = image[..., :3].float().cpu()
@@ -650,6 +665,10 @@ class GenerativeUpscale(io.ComfyNode):
         generate = len(sizes) > 1 and any(connected)
         if generate and not all(connected):
             raise ValueError("Levels past 4x need vlm, model, clip and vae. Connect all four, or none of them to only resize past 4x.")
+        effort = 0.5 + quality
+        steps, overlap = max(1, round(steps * effort)), round(overlap * effort / 8) * 8
+        reimagine = mode == "reimagine" and strength > 0
+        lines.append(f"quality {quality:g}: {steps} steps, overlap {overlap} px" + (", mode reimagine" if reimagine else ""))
         sampling = {"seed": seed, "steps": steps, "cfg": cfg, "sampler_name": sampler_name, "scheduler": scheduler}
         # one pass per model: everything the VLM writes comes first, then the restore, then the detail
         style_ref = ""
@@ -658,10 +677,16 @@ class GenerativeUpscale(io.ComfyNode):
                 style_ref = describe_style(vlm, style_image, 512, seed, node_id)
                 # at full strength skin took the dominant colour of the style image
                 original = ColorTransfer.execute(original, style_image, "mkl_lab", {"source_stats": "per_frame"}, 0.6 * style_strength).result[0][..., :3].float().cpu()
-            prompt = detail_prompt(vlm, original, style_ref, seed, node_id)
         if generate:
             analysis = analyze(vlm, original, notes, scene_width_m, style_ref, style_strength, 512, seed, node_id)
             lines.append("analysis: " + json.dumps(analysis))
+        if strength > 0:
+            pw, ph = sizes[0]
+            # a freer redraw drifts further from its neighbour; with the usual band its edge showed as a line
+            creative_overlap = 2 * overlap if reimagine else overlap
+            # per-tile prompts were written for zoom levels past 4x: here they asked for macro bark and pitted metal on whole mountainsides
+            prompt = detail_prompt(vlm, REIMAGINE_PROMPT if reimagine else DETAIL_PROMPT, original, style_ref, seed, node_id)
+            creative_tiles = {"canvas": (pw, ph), "overlap": creative_overlap, "tiles": [{"box": box, "prompt": prompt} for box in tile_grid(pw, ph, tile_size, creative_overlap)]}
         current = original
         for k, (pw, ph) in enumerate(sizes):
             source = current
@@ -674,11 +699,13 @@ class GenerativeUpscale(io.ComfyNode):
                 current = frequency_lock(restore(restore_model, restore_vae, current, tile_size, overlap, seed, view), current, 0.4 * pw / source.shape[2], 1.0)
                 lines.append(f"--- level 1: {pw}x{ph}, restored")
                 if strength > 0:
-                    boxes = tile_grid(pw, ph, tile_size, overlap)
-                    tiles = {"canvas": (pw, ph), "overlap": overlap, "tiles": [{"box": box, "prompt": prompt} for box in boxes]}
-                    render = {**sampling, "control": control, "sigma": lock_radius * (1 + 2 * strength), "denoise": 0.15 + 0.3 * strength}
-                    current, _ = refine(model, model_patch, control_net, clip, vae, current, tiles, render, view, "Creative detail")
-                    lines.append(f"detail drawn in {len(boxes)} tiles, strength {strength:g} (denoise {render['denoise']:.2f}, lock {render['sigma']:.1f} px): {prompt}")
+                    if reimagine:  # resemblance falls as creativity rises: noisier start, looser lock, weaker tile ControlNet
+                        render = {**sampling, "control": control * (1 - 0.5 * strength), "sigma": 3 * lock_radius * (1 + 2 * strength), "denoise": 0.35 + 0.3 * strength}
+                    else:
+                        render = {**sampling, "control": control, "sigma": lock_radius * (1 + 2 * strength), "denoise": 0.15 + 0.3 * strength}
+                    current, _ = refine(model, model_patch, control_net, clip, vae, current, creative_tiles, render, view, "Reimagine" if reimagine else "Creative detail")
+                    lines.append(f"{mode} in {len(creative_tiles['tiles'])} tiles, strength {strength:g} (denoise {render['denoise']:.2f}, lock {render['sigma']:.1f} px, control {render['control']:.2f})")
+                    lines.append(f"prompt: {prompt}")
                 continue
             if not generate:
                 lines.append(f"--- level {k + 1}: {pw}x{ph}, resized only")

@@ -124,7 +124,7 @@
       ],
       "size": [
         440,
-        875.9999593098958
+        973.9999728732639
       ],
       "flags": {},
       "order": 4,
@@ -296,6 +296,24 @@
           "link": null
         },
         {
+          "localized_name": "mode",
+          "name": "mode",
+          "type": "COMBO",
+          "widget": {
+            "name": "mode"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "quality",
+          "name": "quality",
+          "type": "FLOAT",
+          "widget": {
+            "name": "quality"
+          },
+          "link": null
+        },
+        {
           "localized_name": "vlm",
           "name": "vlm",
           "shape": 7,
@@ -335,6 +353,13 @@
           "name": "style_image",
           "shape": 7,
           "type": "IMAGE",
+          "link": null
+        },
+        {
+          "localized_name": "control_net",
+          "name": "control_net",
+          "shape": 7,
+          "type": "CONTROL_NET",
           "link": null
         }
       ],
@@ -382,7 +407,9 @@
         "simple",
         1,
         1.5,
-        0.06
+        0.06,
+        "faithful",
+        0.5
       ],
       "widgets_values_named": {
         "scale": 4,
@@ -401,7 +428,9 @@
         "scheduler": "simple",
         "control": 1,
         "lock_radius": 1.5,
-        "difference_threshold": 0.06
+        "difference_threshold": 0.06,
+        "mode": "faithful",
+        "quality": 0.5
       },
       "color": "#7a3f1a",
       "bgcolor": "#4a2a14"
@@ -459,7 +488,7 @@
       "type": "PreviewAny",
       "pos": [
         890,
-        1019.9999593098958
+        1117.999972873264
       ],
       "size": [
         440,
@@ -593,7 +622,7 @@
       ],
       "size": [
         380,
-        520
+        550
       ],
       "flags": {},
       "order": 3,
@@ -603,10 +632,10 @@
       "outputs": [],
       "title": "How to use",
       "widgets_values": [
-        "## Geekatplay Generative Upscaler\n**Geekatplay Studio - Vladimir Chopine** · [geekatplay.com](https://www.geekatplay.com)\n\nFor **up to 4x**: the fast, faithful path.\n\n1. Load your image in **Original image**.\n2. Set **scale (x times larger)** on *Generative Upscale*. 4 turns 1024 px into 4096 px.\n3. Run, then drag the slider on **Before / After**.\n\nSeedVR2 restores the enlarged image tile by tile. It sharpens what is there and does not redraw it, so faces, text and shapes stay as they are.\n\nThis workflow has no detail model: keep **creativity** at 0. For new texture of its own open one of the **GAP-Generative-Upscale-Creative** workflows (Z-Image, Qwen Image or Flux.3 Klein); for 8x and more open **GAP-Generative-Upscale-Beyond-4x**.\n\n**Models** (`models/...`)\n- **diffusion_models**: `seedvr2_7b_int8_convrot`\n- **vae**: `seedvr2_ema_vae_fp16`\n\n**Time** on an RTX 3090: about 2 min for 941 × 1672 → 3764 × 6688 px (4x)."
+        "## Geekatplay Generative Upscaler\n**Geekatplay Studio - Vladimir Chopine** · [geekatplay.com](https://www.geekatplay.com)\n\nFor **up to 4x**: the fast, faithful path.\n\n1. Load your image in **Original image**.\n2. Set **scale (x times larger)** on *Generative Upscale*. 4 turns 1024 px into 4096 px.\n3. Run, then drag the slider on **Before / After**.\n4. Optional: **quality** at 0.5 is balanced; lower is faster, higher is better and slower.\n\nSeedVR2 restores the enlarged image tile by tile. It sharpens what is there and does not redraw it, so faces, text and shapes stay as they are.\n\nThis workflow has no detail model: keep **creativity** at 0. For new texture of its own open one of the **GAP-Generative-Upscale-Creative** workflows (Z-Image, Qwen Image or Flux.3 Klein); for 8x and more open **GAP-Generative-Upscale-Beyond-4x**.\n\n**Models** (`models/...`)\n- **diffusion_models**: `seedvr2_7b_int8_convrot`\n- **vae**: `seedvr2_ema_vae_fp16`\n\n**Time** on an RTX 3090: about 2 min for 941 × 1672 → 3764 × 6688 px (4x)."
       ],
       "widgets_values_named": {
-        "text": "## Geekatplay Generative Upscaler\n**Geekatplay Studio - Vladimir Chopine** · [geekatplay.com](https://www.geekatplay.com)\n\nFor **up to 4x**: the fast, faithful path.\n\n1. Load your image in **Original image**.\n2. Set **scale (x times larger)** on *Generative Upscale*. 4 turns 1024 px into 4096 px.\n3. Run, then drag the slider on **Before / After**.\n\nSeedVR2 restores the enlarged image tile by tile. It sharpens what is there and does not redraw it, so faces, text and shapes stay as they are.\n\nThis workflow has no detail model: keep **creativity** at 0. For new texture of its own open one of the **GAP-Generative-Upscale-Creative** workflows (Z-Image, Qwen Image or Flux.3 Klein); for 8x and more open **GAP-Generative-Upscale-Beyond-4x**.\n\n**Models** (`models/...`)\n- **diffusion_models**: `seedvr2_7b_int8_convrot`\n- **vae**: `seedvr2_ema_vae_fp16`\n\n**Time** on an RTX 3090: about 2 min for 941 × 1672 → 3764 × 6688 px (4x)."
+        "text": "## Geekatplay Generative Upscaler\n**Geekatplay Studio - Vladimir Chopine** · [geekatplay.com](https://www.geekatplay.com)\n\nFor **up to 4x**: the fast, faithful path.\n\n1. Load your image in **Original image**.\n2. Set **scale (x times larger)** on *Generative Upscale*. 4 turns 1024 px into 4096 px.\n3. Run, then drag the slider on **Before / After**.\n4. Optional: **quality** at 0.5 is balanced; lower is faster, higher is better and slower.\n\nSeedVR2 restores the enlarged image tile by tile. It sharpens what is there and does not redraw it, so faces, text and shapes stay as they are.\n\nThis workflow has no detail model: keep **creativity** at 0. For new texture of its own open one of the **GAP-Generative-Upscale-Creative** workflows (Z-Image, Qwen Image or Flux.3 Klein); for 8x and more open **GAP-Generative-Upscale-Beyond-4x**.\n\n**Models** (`models/...`)\n- **diffusion_models**: `seedvr2_7b_int8_convrot`\n- **vae**: `seedvr2_ema_vae_fp16`\n\n**Time** on an RTX 3090: about 2 min for 941 × 1672 → 3764 × 6688 px (4x)."
       },
       "color": "#432",
       "bgcolor": "#653"
@@ -681,7 +710,6 @@
         301.99997965494794
       ],
       "color": "#3f789e",
-      "font_size": 24,
       "flags": {}
     },
     {
@@ -694,7 +722,6 @@
         1379.9999593098958
       ],
       "color": "#4f8a5a",
-      "font_size": 24,
       "flags": {}
     },
     {
@@ -707,7 +734,6 @@
         1379.9999593098958
       ],
       "color": "#b06634",
-      "font_size": 24,
       "flags": {}
     },
     {
@@ -720,7 +746,6 @@
         1379.9999593098958
       ],
       "color": "#444444",
-      "font_size": 24,
       "flags": {}
     }
   ],

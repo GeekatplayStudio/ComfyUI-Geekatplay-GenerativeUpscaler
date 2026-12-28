@@ -4,7 +4,7 @@
 
 An upscaler for ComfyUI that makes an image many times larger and keeps it the same picture.
 Set one number, **scale**, and the image comes out that many times larger and sharp, with the same colours, tone, composition, people and objects.
-A **creativity** slider lets it invent richer detail of its own, and an optional **style image** gives the result its look and colours.
+A **creativity** slider lets it invent richer detail of its own, either faithfully or, in **reimagine** mode, as freely as Magnific. An optional **style image** gives the result its look and colours, and a **quality** slider trades speed for detail.
 A before/after slider shows where detail was added.
 
 ![Before and after: 256 px painting upscaled 8x to 2048 px](docs/before_after.jpg)
@@ -17,6 +17,7 @@ A before/after slider shows where detail was added.
    - `GAP-Generative-Upscale-Creative.json` for a creative upscale with Z-Image, optionally in the style of another image.
    - `GAP-Generative-Upscale-Creative-Qwen-Image.json` and `GAP-Generative-Upscale-Creative-Flux3-Klein.json`: the same with Qwen Image 2.1 or Flux.3 Klein base as the detail model.
 2. Load your image and set **scale (x times larger)** on the *Generative Upscale* node. Final size = original size × scale, exactly.
+   In the Creative workflows also set **creativity** and **mode** (faithful or reimagine). **quality** trades speed for detail in every workflow.
 3. Run, and watch the tiles being assembled in the view on *Generative Upscale*: the tile grid with its overlap zones (orange), each tile from its first sampling steps to finished.
 4. Drag the slider on **Before / After**: the original stretched to the new size on one side, the result on the other.
    The slider is ComfyUI's *Compare Images* node and needs Nodes 2.0.
@@ -36,6 +37,21 @@ A before/after slider shows where detail was added.
 The workflow ships with creativity 0.5 and style strength 0.5. Set style strength to 0 to use no style image.
 
 Creativity and the style image need a detail model. `GAP-Generative-Upscale.json` has none, so it stops with a message when creativity is above 0.
+
+## Mode: faithful or reimagine
+
+**mode** sets what creativity does:
+
+- **faithful** (default): new fine texture only. Shapes, faces, text and colours stay those of the original.
+- **reimagine**: the picture is redrawn more freely, like Magnific. The composition and colours stay; rock, foliage, cloth and small objects are drawn anew. The VLM writes one rich description of the whole picture, every tile starts from a noisier picture (denoise 0.35 to 0.65), only shapes larger than 3 times the usual lock come from the restore, and the tile ControlNet weakens as creativity rises. 0.5 is a good start; 1 invents the most.
+
+![The same 2x upscale in faithful mode and in reimagine mode at 0.6 and 1 (Z-Image), crops at 100 %](docs/reimagine.jpg)
+
+Z-Image reimagines the most crisply. Qwen Image stays closer to the original and at 1 adds haze rather than new rock. In reimagine faces and lettering can change: use faithful for portraits and text.
+
+## Quality
+
+**quality** (0 to 1, default 0.5) trades speed for detail. It scales the sampling steps and the tile overlap set under *Advanced* by 0.5 + quality: 0 runs half the steps with half the overlap, 1 runs 1.5 times the steps with 1.5 times the overlap. On an RTX 3090, 2688 × 1512 → 5376 × 3024 px with Qwen Image at creativity 0.6 took 3.0 min at quality 0, 4.7 min at 0.5 and 8.2 min at 1. At 0 fine texture is a little grainier; at 1 needles and cracks are crisper. Model loading and the VLM take the same time at every setting, so small images gain less.
 
 ## Choosing the detail model
 
@@ -161,7 +177,7 @@ Findings that shaped the design:
 
 | Node | What it does |
 |---|---|
-| **Generative Upscale** | Everything in one node, with a live view of the tiles being assembled: set `scale`, connect SeedVR2, run. Past 4x, and for creativity above 0 or a style image, it also needs the VLM and a detail model with its text encoder and VAE, plus an optional tile ControlNet; without them it only resizes past 4x, and stops with a message when creativity or a style image is set. Outputs the image, the stretched original for the slider, and a report. |
+| **Generative Upscale** | Everything in one node, with a live view of the tiles being assembled: set `scale`, connect SeedVR2, run. Past 4x, and for creativity above 0 or a style image, it also needs the VLM and a detail model with its text encoder and VAE, plus an optional tile ControlNet; without them it only resizes past 4x, and stops with a message when creativity or a style image is set. `mode` and `quality` are described above. Outputs the image, the stretched original for the slider, and a report. |
 | **Restore Tiles (SeedVR2)** | SeedVR2 over tiles of an already resized image, so any size fits in memory. |
 | **Analyze Image (VLM)** | Reads the whole picture once. Set `scene_width_m` for close-ups so deeper levels describe the right scale. An optional style image is described here for the tile prompts. |
 | **Tile Prompts (VLM)** | Overlapping tile grid. The VLM sees the tile and the whole picture with the tile outlined, and may only name what is visible in the tile. |
@@ -203,7 +219,7 @@ For the other creative workflows, in place of the Z-Image files:
 - A few very thin straight hairs can appear over dark backgrounds past 4x.
 - A style changes colours and finish only; it cannot turn a photograph into an illustration.
 - Creativity costs one detail model pass per 1024 px tile of the first level, so it grows with the output size.
-- Creativity adds texture; it does not redraw the picture. At 1 it is still the same scene with the same shapes.
+- In faithful mode creativity adds texture; it does not redraw the picture. Reimagine redraws it, and at 1 cliffs, trees and small objects can change shape.
 - Styles can lay strong warm shading over skin.
 - Saved workflows from 0.3 store creativity as a word; open the current example workflows instead.
 - Tested mainly on one detailed digital painting and one photograph.
